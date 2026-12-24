@@ -16,7 +16,9 @@ public-url = "https://map.example.org"
 `127.0.0.1` also means that nobody can go around the proxy and its password.
 
 A proxy on another machine with a public address, or a CDN, brings all viewers from a few
-addresses: set `max-connections-per-address = 0` then.
+addresses: set `max-connections-per-address = 0` and `max-requests-per-second-per-address = 0`
+then. Behind a proxy all viewers share `max-requests-per-second`
+([request limits](configuration.md#request-limits)).
 
 ## Caddy
 

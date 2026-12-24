@@ -2,9 +2,9 @@
 //! the web server.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -13,7 +13,6 @@ use soulshale_plugin::prelude::*;
 use soulshale_plugin::{WorldHandle, raw, services};
 
 use crate::config::{Markers, Players};
-use crate::download;
 use crate::engine::map::lock;
 use crate::logic::players::{
     Details, OnlinePlayer, Shows, is_shown, needs_details, plain, to_json, uuid_text,
@@ -22,11 +21,11 @@ use crate::logic::render::mask::Mask;
 use crate::logic::{heads, markers, permissions};
 use crate::map_config::MapConfig;
 use crate::placeholders::PlayerView;
-use crate::storage::files;
+use crate::plugin::faces::fetch_heads;
 use crate::web;
 
 /// What the thread needs to know about a map.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct LiveMap {
     /// Its id.
     pub id: String,
@@ -36,16 +35,23 @@ pub struct LiveMap {
     pub spawn: Option<[f64; 3]>,
 }
 
+/// The maps and worlds the thread looks at; replaced as a whole when a world comes or goes.
+#[derive(Debug)]
+pub struct Scope {
+    /// The maps.
+    pub maps: Vec<LiveMap>,
+    /// World keys by handle.
+    pub worlds: Vec<(WorldHandle, String)>,
+}
+
 /// What the thread is given.
 pub struct Setup {
     /// `[players]`.
     pub players: Players,
     /// `[markers]`.
     pub markers: Markers,
-    /// The maps.
-    pub maps: Vec<LiveMap>,
-    /// World keys by handle.
-    pub worlds: Vec<(WorldHandle, String)>,
+    /// What it looks at first.
+    pub scope: Scope,
     /// Where faces are saved.
     pub heads: PathBuf,
     /// Who is told.
@@ -70,7 +76,7 @@ pub struct Live {
     threads: Vec<JoinHandle<()>>,
     /// Everybody online as placeholders see them.
     players: Arc<Mutex<HashMap<Id, PlayerView>>>,
-    worlds: Vec<(WorldHandle, String)>,
+    scope: Arc<Mutex<Arc<Scope>>>,
 }
 
 impl std::fmt::Debug for Live {
@@ -99,9 +105,15 @@ impl Live {
             let thread = std::thread::Builder::new().name("soulmap-skins".to_owned());
             threads.push(thread.spawn(move || fetch_heads(&folder, &wanted))?);
         }
-        let worlds = setup.worlds.clone();
+        let scope = Arc::new(setup.scope);
+        let shared = Arc::new(Mutex::new(Arc::clone(&scope)));
         let mut worker = Worker {
-            setup,
+            scope,
+            shared: Arc::clone(&shared),
+            players_rules: setup.players,
+            marker_rules: setup.markers,
+            web: setup.web,
+            hidden: setup.hidden,
             stop: Arc::clone(&stop),
             players: Arc::clone(&players),
             asked: Arc::default(),
@@ -114,8 +126,21 @@ impl Live {
             stop,
             threads,
             players,
-            worlds,
+            scope: shared,
         })
+    }
+
+    /// The maps and worlds it looks at.
+    pub fn scope(&self) -> Arc<Scope> {
+        Arc::clone(&lock(&self.scope))
+    }
+
+    /// Looks at other maps and worlds from now on.
+    pub fn replace(&self, scope: Scope) {
+        *lock(&self.scope) = Arc::new(scope);
+        for thread in &self.threads {
+            thread.thread().unpark();
+        }
     }
 
     /// Somebody online as placeholders see them.
@@ -124,11 +149,12 @@ impl Live {
     }
 
     /// The key of a world.
-    pub fn world(&self, handle: WorldHandle) -> Option<&str> {
-        self.worlds
+    pub fn world(&self, handle: WorldHandle) -> Option<String> {
+        self.scope()
+            .worlds
             .iter()
             .find(|(h, _)| same(*h, handle))
-            .map(|(_, key)| key.as_str())
+            .map(|(_, key)| key.clone())
     }
 
     /// How many visible players there are, in total and by world.
@@ -156,7 +182,12 @@ impl Drop for Live {
 }
 
 struct Worker {
-    setup: Setup,
+    scope: Arc<Scope>,
+    shared: Arc<Mutex<Arc<Scope>>>,
+    players_rules: Players,
+    marker_rules: Markers,
+    web: Arc<web::Host>,
+    hidden: Arc<dyn Fn(&str) -> bool + Send + Sync>,
     stop: Arc<AtomicBool>,
     players: Arc<Mutex<HashMap<Id, PlayerView>>>,
     asked: Arc<Mutex<Asked>>,
@@ -171,11 +202,17 @@ impl Worker {
         let mut warned = false;
         while !self.stop.load(Ordering::Acquire) {
             let started = Instant::now();
-            if marked.is_none_or(|at| at.elapsed() >= self.setup.markers.interval()) {
+            let scope = Arc::clone(&lock(&self.shared));
+            if !Arc::ptr_eq(&scope, &self.scope) {
+                self.scope = scope;
+                // A new map has its markers at once.
+                marked = None;
+            }
+            if marked.is_none_or(|at| at.elapsed() >= self.marker_rules.interval()) {
                 marked = Some(started);
                 self.markers();
             }
-            if self.setup.players.enabled
+            if self.players_rules.enabled
                 && let Err(error) = self.update()
                 && !warned
             {
@@ -184,8 +221,7 @@ impl Worker {
                 soulshale_plugin::warn!("cannot read the players for the map: {error}");
             }
             std::thread::park_timeout(
-                self.setup
-                    .players
+                self.players_rules
                     .interval()
                     .saturating_sub(started.elapsed()),
             );
@@ -193,16 +229,16 @@ impl Worker {
     }
 
     fn markers(&self) {
-        for map in &self.setup.maps {
+        for map in &self.scope.maps {
             let sets = &map.config.marker_sets;
             let mut json = markers::to_json(sets, &|text| resolve(None, text));
-            if let (true, Some(spawn)) = (self.setup.markers.spawn, map.spawn)
+            if let (true, Some(spawn)) = (self.marker_rules.spawn, map.spawn)
                 && !sets.contains_key("spawn")
                 && let Some(json) = json.as_object_mut()
             {
                 json.insert("spawn".to_owned(), markers::spawn_set("Spawn", spawn));
             }
-            self.setup.web.site().set_markers(&map.id, json.to_string());
+            self.web.site().set_markers(&map.id, json.to_string());
         }
     }
 
@@ -219,7 +255,7 @@ impl Worker {
                 continue;
             };
             let Some((_, world)) = self
-                .setup
+                .scope
                 .worlds
                 .iter()
                 .find(|(h, _)| same(*h, place.world))
@@ -228,11 +264,11 @@ impl Worker {
             };
             let id = place.player.to_u128();
             let uuid = uuid_text(id);
-            let hidden = (self.setup.hidden)(&uuid)
-                || player.has_permission(permissions::HIDDEN).unwrap_or(true);
+            let hidden =
+                (self.hidden)(&uuid) || player.has_permission(permissions::HIDDEN).unwrap_or(true);
             let label = resolve(
                 Some(place.player),
-                &self.setup.players.name_format.replace("{name}", &name),
+                &self.players_rules.name_format.replace("{name}", &name),
             );
             by_world
                 .entry(place.world.index)
@@ -254,7 +290,7 @@ impl Worker {
                 },
             ));
         }
-        if needs_details(&self.setup.players) {
+        if needs_details(&self.players_rules) {
             self.ask(by_world);
         }
         self.seen
@@ -264,15 +300,14 @@ impl Worker {
     }
 
     fn publish(&mut self, online: &[(Id, OnlinePlayer)]) {
-        let rules = &self.setup.players;
-        let masks: Vec<Mask> = self
-            .setup
+        let rules = &self.players_rules;
+        let scope = Arc::clone(&self.scope);
+        let masks: Vec<Mask> = scope
             .maps
             .iter()
             .map(|map| Mask::new(map.config.render_mask.clone()))
             .collect();
-        let shows: Vec<Shows<'_>> = self
-            .setup
+        let shows: Vec<Shows<'_>> = scope
             .maps
             .iter()
             .zip(&masks)
@@ -284,8 +319,8 @@ impl Worker {
         let shown = |player: &OnlinePlayer| is_shown(rules, player, &shows);
         let visible: Vec<&OnlinePlayer> =
             online.iter().map(|(_, p)| p).filter(|p| shown(p)).collect();
-        let site = self.setup.web.site();
-        for (map, &shows) in self.setup.maps.iter().zip(&shows) {
+        let site = self.web.site();
+        for (map, &shows) in scope.maps.iter().zip(&shows) {
             site.set_players(&map.id, to_json(rules, shows, &visible));
         }
         let views = online.iter().map(|(uuid, p)| {
@@ -319,7 +354,7 @@ impl Worker {
     /// What was asked last, if that is not too long ago.
     fn details(&self, player: Id) -> Option<Details> {
         let asked = lock(&self.asked);
-        let limit = self.setup.players.interval() * 5 + Duration::from_secs(5);
+        let limit = self.players_rules.interval() * 5 + Duration::from_secs(5);
         asked
             .get(&player)
             .filter(|(_, at)| at.elapsed() < limit)
@@ -358,23 +393,6 @@ impl Worker {
             });
             // The world is being unloaded.
             let _ = task;
-        }
-    }
-}
-
-/// Downloads skins and saves their faces, one after the other.
-fn fetch_heads(folder: &Path, wanted: &Receiver<(String, String)>) {
-    let mut warned = false;
-    for (uuid, url) in wanted {
-        let result = download::fetch(&url, 1 << 20).and_then(|skin| {
-            let head = heads::head(&skin).ok_or_else(|| format!("{url} is no skin"))?;
-            files::write(&folder.join(format!("{uuid}.png")), &head).map_err(|e| e.to_string())
-        });
-        if let Err(error) = result
-            && !warned
-        {
-            warned = true;
-            soulshale_plugin::warn!("cannot get a skin for the map: {error}");
         }
     }
 }

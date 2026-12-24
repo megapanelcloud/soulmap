@@ -76,7 +76,7 @@ fn map_argument() -> Node {
     Command::argument("map", ArgType::Word).suggests(|this: &SoulMap, _, _| {
         let running = this.core.running();
         Ok(running.map_or_else(Vec::new, |r| {
-            r.maps.iter().map(|map| map.id.clone()).collect()
+            r.manager.maps().iter().map(|map| map.id.clone()).collect()
         }))
     })
 }
@@ -176,15 +176,15 @@ impl SoulMap {
     fn map(&self, inv: &Invocation<'_>) -> std::result::Result<(Arc<Running>, Arc<Map>), Message> {
         let running = self.running(inv)?;
         let id = inv.string("map").unwrap_or_default();
-        let map = running
-            .maps
+        let maps = running.manager.maps();
+        let map = maps
             .iter()
             .find(|map| map.id.eq_ignore_ascii_case(id))
             .cloned();
         match map {
             Some(map) => Ok((running, map)),
             None => {
-                let ids: Vec<&str> = running.maps.iter().map(|map| map.id.as_str()).collect();
+                let ids: Vec<&str> = maps.iter().map(|map| map.id.as_str()).collect();
                 Err(problem("soulmap.error.no-map").arg(id).arg(ids.join(", ")))
             }
         }
@@ -196,11 +196,10 @@ impl SoulMap {
         inv: &Invocation<'_>,
     ) -> std::result::Result<(Arc<Running>, Arc<Map>), Message> {
         let running = self.running(inv)?;
-        let world = inv
-            .world()
-            .and_then(|world| running.live.world(world).map(str::to_owned));
+        let world = inv.world().and_then(|world| running.live.world(world));
         let map = running
-            .maps
+            .manager
+            .maps()
             .iter()
             .find(|map| Some(&map.config.world) == world.as_ref())
             .cloned();

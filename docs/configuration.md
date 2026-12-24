@@ -14,12 +14,17 @@ Everything is in `plugins/soulmap/`. The files are created with comments on the 
 After a change run `/soulmap reload`. It checks all files first: with a mistake (also a misspelled
 name) nothing changes, the maps stay online, and the message names file, line and reason.
 
+A world that is loaded or unloaded while the server runs needs no reload: within some seconds its
+map is added or taken out. The other maps, the web server and open pages stay as they are; a page
+that is open lists a new map after it is loaded again. Should a file in `maps/` have a mistake at
+that moment, no map is added until it is fixed and reloaded.
+
 ## config.toml
 
 | Setting | Default | Meaning |
 |---|---|---|
 | `config-version` | `1` | The version of this file; do not change it |
-| `accept-download` | `false` | Whether SoulMap may download the Minecraft client from Mojang, under the [Minecraft EULA](https://www.minecraft.net/eula). Without it nothing is drawn |
+| `accept-download` | `false` | Whether SoulMap may download the Minecraft client from Mojang, under the [Minecraft EULA](https://www.minecraft.net/eula). **Turning it on also puts the map online**, see [who can see the map](#who-can-see-the-map) |
 
 ### `[render]`
 
@@ -47,7 +52,41 @@ name) nothing changes, the maps stay online, and the message names file, line an
 | `public-url` | `""` | The address for players, in `/soulmap link` and `%soulmap_url%`. Empty: `http://localhost:<port>` |
 | `max-connections` | `512` | Open connections; an open map needs up to about seven |
 | `max-connections-per-address` | `64` | Of them by one address of the internet, so that nobody can take all. This machine and local networks are not limited, also visitors a host passes on through a gateway with a local address. `0`: no limit, for a proxy or CDN elsewhere |
+| `max-requests-per-second` | `2000` | Requests per second that are answered, of everybody together; more get `429 Too Many Requests`. `0`: no limit |
+| `max-requests-per-second-per-address` | `500` | The same for one address of the internet. This machine and local networks are not limited by it. `0`: no limit |
 | `keep-server-awake` | `true` | Keeps an empty server from going to sleep, so the map can always be reached |
+
+#### Who can see the map
+
+**With the defaults the map is public.** The web server listens on every address of the machine
+(`0.0.0.0:8100`) and has no login: anyone who can reach the port sees all mapped worlds and the
+players online, live. To limit that, set `ip = "127.0.0.1"` and put a
+[reverse proxy](reverse-proxy.md) with a password in front, close the port in the firewall, or set
+`enabled = false`. `ignore-worlds`, `render-mask` and `[players]` limit what is shown.
+
+`accept-download` only controls the download of the client. Without it, and without a client
+downloaded before, nothing is drawn and the web server does not start. Once the client is in
+`data/`, SoulMap draws and serves the map also with `accept-download = false`.
+
+#### Request limits
+
+Every file the web app loads is one request, so is every tile. Each limit is a bucket of five
+seconds of its rate (10000 and 2500 requests with the defaults), filled again at that rate: opening
+a map, also at the highest view distances, passes at once. A tile that was refused stays empty
+for that viewer until they move away and back or load the page again, so raise the limits if many
+people look at the map at once with high view distances (about 2500 requests each at the highest,
+a few hundred with the default ones).
+
+What the limits do not do:
+
+- **Behind a reverse proxy, a CDN on a local address or a host's gateway** (MegaPanel among others)
+  all visitors have the same local address. The limit per address does not apply to them; only
+  the limit for everybody does, and one visitor who asks too much can use it up for all. Limit
+  single visitors at the proxy, if you have one.
+- **A proxy or CDN with a public address** counts as one visitor: set
+  `max-requests-per-second-per-address = 0` then, like `max-connections-per-address`.
+- They are no protection against a flood of connections or traffic; that is the job of a firewall
+  or a proxy. `429` answers cost little, but they are not free.
 
 ### `[web-app]`
 
@@ -69,7 +108,7 @@ name) nothing changes, the maps stay online, and the message names file, line an
 | `enabled` | `true` | Shows players on the map |
 | `update-interval-ms` | `1000` | How often positions are sent, at least 250 |
 | `hide-game-modes` | `["spectator"]` | Players in these modes are not shown |
-| `hide-vanished` | `true` | Hides players another plugin made invisible to everybody by default. A vanish that hides somebody from single viewers only is not detected |
+| `hide-vanished` | `true` | Hides players another plugin made invisible to everybody by default. **A vanish that hides somebody from single viewers only is not detected**, see below |
 | `hide-invisible` | `true` | Hides players with the invisibility effect |
 | `hide-sneaking` | `false` | Hides sneaking players |
 | `hide-below-sky-light` | `0` | Hides players at places with less sky light (0 to 15), e.g. `1`: who is under ground |
@@ -83,9 +122,13 @@ Players can also hide themselves (`/soulmap hide`), and `soulmap.hidden` hides s
 players in worlds that have no map, such as those in `ignore-worlds`, or in places the
 `render-mask` of the maps leaves out.
 
-A vanish plugin is noticed when it hides somebody from everybody (`hide-vanished`). One that hides
-them from single viewers only cannot be told apart by a plugin: give your team `soulmap.hidden`,
-or let them use `/soulmap hide`.
+> [!WARNING]
+> **Vanish plugins that hide a player from each viewer separately do not hide them on the map.**
+> Such staff members stay visible to everybody who can open the map. Soulshale (up to
+> `0.1.0-beta.38`) has no way for a plugin to ask whether one player can see another. Until it has,
+> give your team `soulmap.hidden`, or let them use `/soulmap hide`.
+
+A vanish plugin is noticed when it hides somebody from everybody by default (`hide-vanished`).
 
 ### `[markers]`
 

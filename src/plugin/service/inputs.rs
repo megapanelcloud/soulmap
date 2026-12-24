@@ -88,8 +88,9 @@ pub(super) fn hash_files(path: &Path, hash: &mut Hasher) {
 }
 
 /// What the resource packs and the client have.
+#[derive(Debug)]
 pub(super) struct Loaded {
-    pub(super) resources: Resources,
+    pub(super) resources: Arc<Resources>,
     pub(super) fingerprint: u64,
     /// Whether worlds of a dimension type have a sky.
     pub(super) skylight: HashMap<String, bool>,
@@ -132,7 +133,7 @@ pub(super) fn load_resources(folder: &Path, client: &Path) -> std::result::Resul
     }
     at(&path, files::write(&path, &resources.gallery.to_json()))?;
     Ok(Loaded {
-        resources,
+        resources: Arc::new(resources),
         fingerprint: fingerprint(&paths),
         skylight,
     })

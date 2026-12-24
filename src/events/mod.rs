@@ -1,4 +1,4 @@
-//! What the server tells: changed blocks and worlds that come and go.
+//! What the server tells: changed blocks.
 
 use soulshale_plugin::Concurrent;
 use soulshale_plugin::prelude::*;
@@ -31,17 +31,6 @@ pub fn register(load: &mut Load<SoulMap, Concurrent>) -> Result<()> {
         .ignore_cancelled()
         .handle(|this, _, e| {
             block_changed(this, e.world(), e.pos());
-            Ok(())
-        })?;
-    load.on::<event::WorldLoad>().handle(|this, _, _| {
-        this.core.worlds_changed();
-        Ok(())
-    })?;
-    load.on::<event::WorldUnload>()
-        .priority(Priority::MONITOR)
-        .ignore_cancelled()
-        .handle(|this, _, _| {
-            this.core.worlds_changed();
             Ok(())
         })?;
     Ok(())

@@ -21,8 +21,9 @@ BlueMap project. [What comes from where](NOTICE.md).
   are loaded later. Several maps of one world with different settings are possible.
 - **Live.** Players with their skins, day and night, markers; built blocks appear after some
   seconds without reloading the page.
-- **Off the tick.** Own threads that read chunks without holding up a world and take breaks when
-  the server is busy. Only what changed is drawn.
+- **Drawn off the tick.** Own threads draw and take breaks when the server is busy. The world copies
+  the chunks to be drawn between two of its ticks, which costs it a little time; only what changed
+  is drawn.
 - **Permissions and placeholders.** [Nodes](docs/permissions.md) for every command, hiding from the
   map, and 24 [placeholders](docs/placeholders.md) for scoreboards, tab lists and the like. Markers
   and names on the map can show other plugins' placeholders.
@@ -45,6 +46,15 @@ BlueMap project. [What comes from where](NOTICE.md).
    accept-download = true
    ```
 
+   > [!IMPORTANT]
+   > **This also puts the map online.** With the default settings the web server listens on every
+   > address of the machine (`0.0.0.0:8100`), without a login, and shows anyone who can reach the
+   > port all mapped worlds and the players online, live. To change that, set `[web-server]` first:
+   > see [who can see the map](docs/configuration.md#who-can-see-the-map).
+
+   The setting only controls the download: once the client is on disk, the map is served even
+   with `false`. To take it offline set `web-server.enabled = false`.
+
 3. Run `/soulmap reload`. The client (about 40 MB) is downloaded once per Minecraft version, then
    the worlds are drawn. `/soulmap status` shows how far it is.
 4. Open `http://<your server>:8100`. The port must be open in the firewall. Set
@@ -53,6 +63,12 @@ BlueMap project. [What comes from where](NOTICE.md).
 It needs Soulshale `0.1.0-beta.37` for Minecraft 26.4.1 or newer with native plugins turned on (the
 default). The package has the library of the systems it was built for, see
 [Development](docs/development.md#building); tested is Linux on x86_64 (glibc 2.28 or newer).
+
+> [!WARNING]
+> **Vanish plugins that hide a player from each viewer separately do not hide them on the map.**
+> Such staff members stay visible to everybody with the link. Soulshale has no way yet for a plugin
+> to ask who can see whom: give your team the permission `soulmap.hidden`, or let them use
+> `/soulmap hide`.
 
 ## Everyday use
 

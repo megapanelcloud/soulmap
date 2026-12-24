@@ -2,7 +2,7 @@
   "soulmap.starting": "SoulMap is starting: %s",
   "soulmap.off": "SoulMap is off: %s",
   "soulmap.off.ask": "SoulMap is off. An admin can see why with /soulmap status.",
-  "soulmap.consent": "SoulMap needs the Minecraft client for its textures. Set accept-download = true in plugins/soulmap/config.toml, then run /soulmap reload.",
+  "soulmap.consent": "SoulMap needs the Minecraft client for its textures. Set accept-download = true in plugins/soulmap/config.toml, then run /soulmap reload. This also puts the map online, without a login: read the note there.",
   "soulmap.help.title": "SoulMap %s: a 3D map of this server in the browser",
   "soulmap.help.link": "opens the map at your position",
   "soulmap.help.maps": "lists the maps",

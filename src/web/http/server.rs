@@ -29,9 +29,11 @@ impl Server {
         let stop = Arc::new(AtomicBool::new(false));
         let open = Arc::new(Open::default());
         let shared = (Arc::clone(&stop), Arc::clone(&open));
+        let rates = Rates::new(limits.requests, limits.requests_per_address, Instant::now());
+        let rates = Arc::new(rates);
         let thread = std::thread::Builder::new()
             .name("soulmap-web".to_owned())
-            .spawn(move || accept(&listener, &shared.0, &shared.1, limits, &handler))?;
+            .spawn(move || accept(&listener, &shared.0, &shared.1, limits, &rates, &handler))?;
         Ok(Server {
             address,
             stop,
@@ -75,6 +77,7 @@ pub(super) fn accept(
     stop: &Arc<AtomicBool>,
     open: &Arc<Open>,
     limits: Limits,
+    rates: &Arc<Rates>,
     handler: &Arc<dyn Handler>,
 ) {
     for stream in listener.incoming() {
@@ -99,22 +102,25 @@ pub(super) fn accept(
             continue;
         }
         let (handler, stop) = (Arc::clone(handler), Arc::clone(stop));
+        let rates = Arc::clone(rates);
         let thread = std::thread::Builder::new()
             .name("soulmap-web-client".to_owned())
             .stack_size(256 << 10)
             .spawn(move || {
-                let _counted = counted;
-                let _ = serve(&mut stream, &stop, handler.as_ref());
+                let counted = counted;
+                let allowed = || rates.allow(counted.client, Instant::now());
+                let _ = serve(&mut stream, &stop, &allowed, handler.as_ref());
             });
         // Without a thread the connection just closes.
         drop(thread);
     }
 }
 
-/// Answers the requests of one connection.
+/// Answers the requests of one connection; `allowed` counts each against the limits.
 pub(super) fn serve(
     stream: &mut TcpStream,
     stop: &AtomicBool,
+    allowed: &dyn Fn() -> bool,
     handler: &dyn Handler,
 ) -> io::Result<()> {
     let mut bytes: Vec<u8> = Vec::new();
@@ -161,7 +167,11 @@ pub(super) fn serve(
                 Err(e) => return Err(e),
             }
         };
-        let response = handler.handle(&request);
+        let response = if allowed() {
+            handler.handle(&request)
+        } else {
+            Response::status(429).with("Retry-After", "1")
+        };
         let stays = request.keep_alive
             && !matches!(response.body, Body::Stream(_))
             && !stop.load(Ordering::Acquire);

@@ -5,9 +5,9 @@
 mod inputs;
 mod start;
 mod view;
+mod worlds;
 
 use inputs::{Loaded, at, load_resources, read_maps};
-use start::identities;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io;
@@ -35,7 +35,7 @@ use crate::logic::resources::pack::{Pack, Packs, key_path, parse_json};
 use crate::logic::resources::texture::Gallery;
 use crate::map_config::{Environment, MapConfig, id_for_world, is_map_id, template};
 use crate::placeholders::{MapView, View};
-use crate::plugin::live::{Live, LiveMap, Setup};
+use crate::plugin::live::{Live, LiveMap, Scope, Setup};
 use crate::plugin::messages::{Message, message, problem};
 use crate::plugin::world::{Facts, ServerWorld, loaded};
 use crate::storage::files;
@@ -47,6 +47,8 @@ use crate::web::{self, Site};
 const PATIENCE: Duration = Duration::from_secs(5);
 /// How long a view for placeholders is used again.
 const VIEW_AGE: Duration = Duration::from_millis(250);
+/// How often the loaded worlds are looked at.
+const LOOK: Duration = Duration::from_secs(2);
 
 /// What the plugin is doing as a whole.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,18 +68,18 @@ pub enum Phase {
 pub struct Running {
     /// The configuration it was started with.
     pub config: Config,
-    /// The render threads.
+    /// The render threads and their maps.
     pub manager: Manager,
-    /// The maps in their order.
-    pub maps: Vec<Arc<Map>>,
     /// What the web server serves.
     pub web: Arc<web::Host>,
     /// The web server; why it does not run; `None` when it is off.
     pub server: Option<Result<Server, String>>,
     /// Players and markers.
     pub live: Live,
-    /// The worlds that were loaded when it started ([`identities`]).
-    known: HashSet<(String, u32, u32)>,
+    /// Models and textures; maps of worlds that load later use them too.
+    assets: Loaded,
+    /// The loaded worlds the maps were made for ([`identities`]).
+    known: Mutex<HashSet<(String, u32, u32)>>,
 }
 
 impl Running {
@@ -94,8 +96,6 @@ impl Running {
 enum Task {
     /// Starts, or starts again with the files as they are now, and tells somebody.
     Reload(Option<Sender>),
-    /// A world came or went.
-    Worlds,
     Stop,
 }
 
@@ -165,11 +165,6 @@ impl Core {
         self.task(Task::Reload(Some(sender)));
     }
 
-    /// A world was loaded or unloaded.
-    pub fn worlds_changed(&self) {
-        self.task(Task::Worlds);
-    }
-
     /// Stops everything and saves.
     pub fn stop(&self) {
         self.stopping.store(true, Ordering::SeqCst);
@@ -192,37 +187,18 @@ impl Core {
     }
 
     fn run(self: &Arc<Self>, tasks: &Receiver<Task>) {
-        let mut looked = false;
         let mut awake = false;
+        let mut looked = Instant::now();
         loop {
-            // Several worlds in a row are one change.
-            let task = if looked {
-                match tasks.recv_timeout(Duration::from_secs(2)) {
-                    Ok(Task::Worlds) => continue,
-                    Err(RecvTimeoutError::Timeout) => {
-                        looked = false;
-                        if !self.has_other_worlds() {
-                            continue;
-                        }
-                        Ok(Task::Reload(None))
-                    }
-                    Err(RecvTimeoutError::Disconnected) => Err(()),
-                    Ok(task) => Ok(task),
-                }
-            } else {
-                match tasks.recv_timeout(Duration::from_secs(5)) {
-                    Ok(task) => Ok(task),
-                    Err(RecvTimeoutError::Timeout) => {
-                        self.keep_awake(&mut awake);
-                        continue;
-                    }
-                    Err(RecvTimeoutError::Disconnected) => Err(()),
-                }
-            };
-            match task {
-                Ok(Task::Worlds) => looked = true,
+            match tasks.recv_timeout(LOOK) {
                 Ok(Task::Reload(sender)) => self.reload_now(sender),
-                Ok(Task::Stop) | Err(()) => return,
+                Ok(Task::Stop) | Err(RecvTimeoutError::Disconnected) => return,
+                Err(RecvTimeoutError::Timeout) => {}
+            }
+            if looked.elapsed() >= LOOK {
+                looked = Instant::now();
+                self.follow_worlds();
+                self.keep_awake(&mut awake);
             }
         }
     }
@@ -233,14 +209,6 @@ impl Core {
         if needed != *awake && soulshale_plugin::keep_awake(needed).is_ok() {
             *awake = needed;
         }
-    }
-
-    /// Whether other worlds are loaded than at the start.
-    fn has_other_worlds(&self) -> bool {
-        let (Some(running), Ok(worlds)) = (self.running(), loaded()) else {
-            return false;
-        };
-        identities(&worlds) != running.known
     }
 
     fn reload_now(self: &Arc<Self>, sender: Option<Sender>) {
@@ -367,6 +335,7 @@ impl Core {
 #[cfg(test)]
 mod tests {
     use super::inputs::{files_in, fingerprint};
+    use super::start::identities;
     use super::*;
     use crate::storage::files::tests::TempDir;
 

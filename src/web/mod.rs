@@ -11,7 +11,9 @@ use std::collections::HashMap;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, TrySendError, sync_channel};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock, Weak};
+use std::sync::{
+    Arc, Mutex, OnceLock, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard, Weak,
+};
 use std::time::{Duration, UNIX_EPOCH};
 
 use http::{Body, Handler, Request, Response};
@@ -36,10 +38,11 @@ struct SiteMap {
     viewers: Mutex<Vec<Viewer>>,
 }
 
-/// Everything that is served; replaced as a whole on a reload.
+/// Everything that is served; replaced as a whole on a reload. Maps of worlds that come and go
+/// are added and taken out while it runs.
 #[derive(Debug, Default)]
 pub struct Site {
-    settings: Vec<u8>,
+    settings: Mutex<Shared>,
     /// `textures.json`, gzipped; the same for every map.
     textures: Arc<Vec<u8>>,
     /// Its ETag.
@@ -50,7 +53,7 @@ pub struct Site {
     own_files: PathBuf,
     /// The folder with players' faces.
     heads: PathBuf,
-    maps: HashMap<String, SiteMap>,
+    maps: RwLock<HashMap<String, Arc<SiteMap>>>,
 }
 
 impl Site {
@@ -61,18 +64,23 @@ impl Site {
         checksum.update(&textures);
         let textures_tag = format!("\"{:x}-{:x}\"", checksum.sum(), textures.len());
         Site {
-            settings,
+            settings: Mutex::new(Arc::new(settings)),
             textures,
             textures_tag,
             plain_textures: OnceLock::new(),
             own_files,
             heads,
-            maps: HashMap::new(),
+            maps: RwLock::default(),
         }
     }
 
+    /// Replaces the web app's settings, which name the maps.
+    pub fn set_settings(&self, settings: Vec<u8>) {
+        *lock(&self.settings) = Arc::new(settings);
+    }
+
     /// Adds a map: its folder and its settings.
-    pub fn add_map(&mut self, id: &str, folder: &Path, settings: Vec<u8>) {
+    pub fn add_map(&self, id: &str, folder: &Path, settings: Vec<u8>) {
         let map = SiteMap {
             folder: folder.to_owned(),
             settings,
@@ -80,12 +88,29 @@ impl Site {
             markers: Mutex::new(Arc::new(b"{}".to_vec())),
             viewers: Mutex::new(Vec::new()),
         };
-        self.maps.insert(id.to_owned(), map);
+        self.maps_mut().insert(id.to_owned(), Arc::new(map));
+    }
+
+    /// Takes a map out: nothing of it is served any more, and its viewers' streams end.
+    pub fn remove_map(&self, id: &str) {
+        self.maps_mut().remove(id);
+    }
+
+    fn maps_mut(&self) -> RwLockWriteGuard<'_, HashMap<String, Arc<SiteMap>>> {
+        self.maps.write().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn maps(&self) -> RwLockReadGuard<'_, HashMap<String, Arc<SiteMap>>> {
+        self.maps.read().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn find(&self, id: &str) -> Option<Arc<SiteMap>> {
+        self.maps().get(id).map(Arc::clone)
     }
 
     /// Tells viewers of a map that a tile has new content.
     pub fn tile_changed(&self, map: &str, (level, cell): TileUpdate) {
-        if let Some(map) = self.maps.get(map) {
+        if let Some(map) = self.find(map) {
             let (x, z) = (cell.x, cell.z);
             map.send("tile", &format!(r#"{{"x":{x},"y":{z},"lod":{level}}}"#));
         }
@@ -93,14 +118,14 @@ impl Site {
 
     /// Sets the players of a map.
     pub fn set_players(&self, map: &str, json: String) {
-        if let Some(map) = self.maps.get(map) {
+        if let Some(map) = self.find(map) {
             map.set(&map.players, "player", json);
         }
     }
 
     /// Sets the markers of a map.
     pub fn set_markers(&self, map: &str, json: String) {
-        if let Some(map) = self.maps.get(map) {
+        if let Some(map) = self.find(map) {
             map.set(&map.markers, "marker", json);
         }
     }
@@ -108,7 +133,7 @@ impl Site {
     /// Viewers that get live events.
     pub fn viewers(&self) -> usize {
         let here = |viewer: &&Viewer| viewer.connection.strong_count() > 0;
-        self.maps
+        self.maps()
             .values()
             .map(|map| lock(&map.viewers).iter().filter(here).count())
             .sum()
@@ -164,12 +189,13 @@ impl Site {
     fn respond(&self, request: &Request) -> Response {
         let path = request.path.trim_start_matches('/');
         if path == "settings.json" {
-            let response = json_response(self.settings.clone(), request);
+            let settings = Vec::clone(&lock(&self.settings));
+            let response = json_response(settings, request);
             return response.with("Cache-Control", "no-cache");
         }
         if let Some((id, rest)) = path.strip_prefix("maps/").and_then(|p| p.split_once('/'))
-            && let Some(map) = self.maps.get(id)
-            && let Some(response) = self.map(map, rest, request)
+            && let Some(map) = self.find(id)
+            && let Some(response) = self.map(&map, rest, request)
         {
             return response;
         }
@@ -213,7 +239,7 @@ mod tests {
 
     fn site(dir: &TempDir) -> Site {
         let root = dir.path();
-        let mut site = Site::new(
+        let site = Site::new(
             b"{\"maps\":[\"a\"]}".to_vec(),
             b"[]",
             root.join("web"),
@@ -385,6 +411,47 @@ mod tests {
     }
 
     #[test]
+    fn a_map_comes_and_goes_without_the_others_noticing() {
+        let dir = TempDir::new("web-worlds");
+        let host = Host::default();
+        host.replace(site(&dir));
+        let stream = |map: &str| {
+            host.handle(&Request {
+                path: format!("/maps/{map}/live/sse"),
+                ..Request::default()
+            })
+        };
+        let first = stream("a");
+        let site = host.site();
+        site.add_map("b", &dir.path().join("maps/b"), b"{}".to_vec());
+        site.set_settings(b"{\"maps\":[\"a\",\"b\"]}".to_vec());
+        assert_eq!(
+            bytes(get(&site, "/settings.json")),
+            b"{\"maps\":[\"a\",\"b\"]}"
+        );
+        let second = stream("b");
+        assert_eq!(site.viewers(), 2);
+
+        site.remove_map("b");
+        assert_eq!(get(&site, "/maps/b/settings.json").status, 404);
+        assert_eq!(site.viewers(), 1);
+        // The stream of the map that is gone ends; the other one still hears.
+        let Body::Stream(run) = second.body else {
+            panic!("no stream")
+        };
+        run(&mut Vec::new()).unwrap();
+        site.set_players("a", "[1]".to_owned());
+        host.replace(Site::default());
+        drop(site);
+        let Body::Stream(run) = first.body else {
+            panic!("no stream")
+        };
+        let mut out = Vec::new();
+        run(&mut out).unwrap();
+        assert!(String::from_utf8(out).unwrap().contains("data: [1]"));
+    }
+
+    #[test]
     fn viewers_who_left_are_not_counted() {
         let dir = TempDir::new("web-left");
         let site = site(&dir);
@@ -397,7 +464,7 @@ mod tests {
         assert_eq!(site.viewers(), 1);
         drop(second);
         let _third = get(&site, "/maps/a/live/sse");
-        assert_eq!(lock(&site.maps["a"].viewers).len(), 1);
+        assert_eq!(lock(&site.maps()["a"].viewers).len(), 1);
     }
 
     #[test]

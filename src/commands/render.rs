@@ -5,14 +5,11 @@ use super::*;
 impl SoulMap {
     pub(super) fn update_all(&self, inv: &Invocation<'_>, force: bool) -> Answer {
         let running = self.running(inv)?;
-        for map in &running.maps {
+        let maps = running.manager.maps();
+        for map in &maps {
             running.manager.update(&map.id, force);
         }
-        let names: Vec<&str> = running
-            .maps
-            .iter()
-            .map(|map| map.config.name.as_str())
-            .collect();
+        let names: Vec<&str> = maps.iter().map(|map| map.config.name.as_str()).collect();
         let key = if force {
             "soulmap.update.forced"
         } else {

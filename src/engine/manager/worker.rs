@@ -10,7 +10,7 @@ impl State {
     }
 
     /// The next job: changed parts of any map first.
-    pub(super) fn next(&mut self) -> Option<(usize, Cell, bool)> {
+    pub(super) fn next(&mut self) -> Option<(Arc<Map>, Cell, bool)> {
         if !self.may_draw() {
             return None;
         }
@@ -45,7 +45,7 @@ impl State {
         let queue = &mut self.queues[map];
         queue.running.insert(job);
         self.drawing += 1;
-        Some((map, job, queue.force.remove(&job)))
+        Some((Arc::clone(&queue.map), job, queue.force.remove(&job)))
     }
 }
 
@@ -69,7 +69,7 @@ impl Shared {
     pub(super) fn draw(&self) {
         loop {
             let mut state = self.lock();
-            let (index, job, force) = loop {
+            let (map, job, force) = loop {
                 if state.stopping {
                     return;
                 }
@@ -79,7 +79,6 @@ impl Shared {
                     None => state = self.wait(state, Duration::from_millis(250)),
                 }
             };
-            let map = Arc::clone(&state.queues[index].map);
             drop(state);
 
             let result = catch_unwind(AssertUnwindSafe(|| map.render_job(job, force)))
@@ -102,7 +101,11 @@ impl Shared {
 
             let mut state = self.lock();
             state.drawing -= 1;
-            let queue = &mut state.queues[index];
+            let Some(queue) = state.queue_mut(&map) else {
+                drop(state);
+                self.wake.notify_all();
+                continue;
+            };
             queue.running.remove(&job);
             match result {
                 Ok(_) => {
@@ -146,7 +149,6 @@ impl Shared {
     pub(super) fn coordinate(&self) {
         let mut saved = Instant::now();
         let mut looked = Instant::now();
-        let mut complete: Vec<bool> = self.lock().queues.iter().map(|_| true).collect();
         loop {
             self.adapt();
             let task = {
@@ -164,29 +166,34 @@ impl Shared {
                 }
             };
             match task {
-                Some(Task::Scan { map, force }) => self.scan(map, force),
-                Some(Task::Purge { map }) => self.purge(map),
+                Some(Task::Scan { map, force }) => self.scan(&map, force),
+                Some(Task::Purge { map }) => self.purge(&map),
                 None => {}
             }
             let every = self.limits.full_update;
             if !every.is_zero() && looked.elapsed() >= every {
                 looked = Instant::now();
                 let mut state = self.lock();
-                for map in 0..state.queues.len() {
-                    // One that is still busy with the last update goes on with it.
-                    if state.queues[map].is_open() && state.queues[map].pass.is_none() {
-                        state.tasks.push_back(Task::Scan { map, force: false });
-                    }
-                }
+                // One that is still busy with the last update goes on with it.
+                let due: Vec<Task> = state
+                    .queues
+                    .iter()
+                    .filter(|queue| queue.is_open() && queue.pass.is_none())
+                    .map(|queue| Task::Scan {
+                        map: Arc::clone(&queue.map),
+                        force: false,
+                    })
+                    .collect();
+                state.tasks.extend(due);
             }
             // A finished map is saved at once, so the far view shows all of it.
             let mut finished = Vec::new();
-            for (queue, complete) in self.lock().queues.iter().zip(&mut complete) {
+            for queue in &mut self.lock().queues {
                 let now = queue.pass.is_none();
-                if now && !*complete {
+                if now && !queue.complete {
                     finished.push(Arc::clone(&queue.map));
                 }
-                *complete = now;
+                queue.complete = now;
             }
             for map in &finished {
                 self.host.info(&format!(
@@ -224,12 +231,14 @@ impl Shared {
         }
     }
 
-    pub(super) fn scan(&self, index: usize, force: bool) {
-        let map = Arc::clone(&self.lock().queues[index].map);
+    pub(super) fn scan(&self, map: &Arc<Map>, force: bool) {
         match map.world.regions() {
             Ok(files) => {
-                let found = plan(&map, &files, force);
-                let added = self.lock().queues[index].take(found, force);
+                let found = plan(map, &files, force);
+                let mut state = self.lock();
+                let queue = state.queue_mut(map);
+                let added = queue.map_or(0, |queue| queue.take(found, force));
+                drop(state);
                 if added > 0 {
                     let id = &map.id;
                     self.host
@@ -246,17 +255,26 @@ impl Shared {
         }
     }
 
-    pub(super) fn purge(&self, index: usize) {
+    pub(super) fn purge(&self, map: &Arc<Map>) {
         let mut state = self.lock();
-        state.queues[index].closed = true;
-        while !state.queues[index].running.is_empty() && !state.stopping {
+        let Some(queue) = state.queue_mut(map) else {
+            return;
+        };
+        queue.closed = true;
+        while state
+            .queue_mut(map)
+            .is_some_and(|queue| !queue.running.is_empty())
+            && !state.stopping
+        {
             state = self.wait(state, Duration::from_millis(250));
         }
         if state.stopping {
             return;
         }
-        state.queues[index].clear();
-        let map = Arc::clone(&state.queues[index].map);
+        let Some(queue) = state.queue_mut(map) else {
+            return;
+        };
+        queue.clear();
         drop(state);
         match map.purge() {
             Ok(()) => self
@@ -267,8 +285,10 @@ impl Shared {
                     .warn(&format!("map {}: cannot delete its tiles: {error}", map.id));
             }
         }
-        self.lock().queues[index].closed = false;
-        self.scan(index, false);
+        if let Some(queue) = self.lock().queue_mut(map) {
+            queue.closed = false;
+        }
+        self.scan(map, false);
     }
 
     pub(super) fn save(&self) {

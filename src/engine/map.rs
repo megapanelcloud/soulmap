@@ -67,6 +67,8 @@ pub struct Map {
     folder: PathBuf,
     lowres: Mutex<Lowres>,
     states: Mutex<TileStates>,
+    /// Held while saving.
+    saving: Mutex<()>,
     /// Which region files are on the map.
     pub regions: Mutex<Regions>,
     /// Whether an admin stopped its updates.
@@ -134,6 +136,7 @@ impl Map {
             resources,
             lowres: Mutex::new(Lowres::new(folder.join("tiles"))),
             states: Mutex::new(TileStates::new(folder.join("state"))),
+            saving: Mutex::new(()),
             regions: Mutex::new(regions),
             frozen: AtomicBool::new(false),
             drawn: AtomicU64::new(0),
@@ -264,6 +267,8 @@ impl Map {
     /// Saves the far view, then what is known about tiles, then about regions: a crash in
     /// between draws tiles again and never leaves old ones.
     pub fn flush(&self) -> io::Result<Vec<TileUpdate>> {
+        // One at a time: whoever returns knows that everything from before is on disk.
+        let _saving = lock(&self.saving);
         let regions = lock(&self.regions).take_changed();
         let written = self.flush_tiles().and_then(|written| {
             if let Some(regions) = &regions {

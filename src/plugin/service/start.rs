@@ -29,8 +29,11 @@ impl Host for RenderHost {
 
 /// The spawns of worlds. The global owner answers: an empty server that is paused still runs
 /// its tasks, but none of the worlds'.
-pub(super) fn spawns_of(worlds: &[Facts]) -> HashMap<String, [f64; 3]> {
-    let handles: Vec<_> = worlds.iter().map(|w| (w.key.clone(), w.handle)).collect();
+pub(super) fn spawns_of<W: std::borrow::Borrow<Facts>>(worlds: &[W]) -> HashMap<String, [f64; 3]> {
+    let handles: Vec<_> = worlds
+        .iter()
+        .map(|w| (w.borrow().key.clone(), w.borrow().handle))
+        .collect();
     let (sender, answer) = channel();
     let task = scheduler::run_on(Owner::Global, 0, move |ctx| {
         let spawns = handles.into_iter().filter_map(|(key, world)| {
@@ -48,6 +51,12 @@ pub(super) fn spawns_of(worlds: &[Facts]) -> HashMap<String, [f64; 3]> {
         soulshale_plugin::warn!("the server did not say where its worlds' spawns are");
     }
     spawns.unwrap_or_default()
+}
+
+/// The keys of worlds by their handles.
+pub(super) fn handles(worlds: &[Facts]) -> Vec<(WorldHandle, String)> {
+    let handle = |world: &Facts| (world.handle, world.key.clone());
+    worlds.iter().map(handle).collect()
 }
 
 /// Tells worlds apart, also one that was unloaded from the same one loaded again: the handles of
@@ -114,7 +123,7 @@ impl Core {
         let running = self
             .run_maps(config, maps, &worlds, assets)
             .map_err(failed)?;
-        let count = running.maps.len();
+        let count = running.manager.maps().len();
         self.publish(Arc::new(running));
         Ok(count)
     }
@@ -128,9 +137,6 @@ impl Core {
         worlds: &[Facts],
         assets: Loaded,
     ) -> std::result::Result<Running, String> {
-        let resources = Arc::new(assets.resources);
-        let saved = self.saved.get().unwrap_or_default();
-        let root = self.folder.join("data/maps");
         let spawns = spawns_of(worlds);
         let mut maps = Vec::new();
         let mut live_maps = Vec::new();
@@ -142,41 +148,21 @@ impl Core {
                 );
                 continue;
             };
-            for problem in markers::problems(&file.marker_sets) {
-                soulshale_plugin::warn!("map {id}: {problem}");
-            }
             let spawn = spawns.get(&world.key).copied();
-            let [x, _, z] = spawn.unwrap_or_default().map(|v| v.floor() as i32);
-            // A data pack's own type is not in the client.
-            let skylight = assets.skylight.get(&world.kind).copied();
-            let source = Source {
-                world: Arc::new(ServerWorld::new(world)),
-                start: [x, z],
-                has_skylight: skylight.unwrap_or(world.environment != Environment::Nether),
-            };
-            let print = assets.fingerprint;
-            let resources = Arc::clone(&resources);
-            let map = Map::new(&id, file.clone(), source, resources, print, &root);
-            if !is_fit_to_serve(&map) {
-                continue;
+            if let Some((map, live_map)) = self.open_map(&assets, id, file, world, spawn) {
+                maps.push(map);
+                live_maps.push(live_map);
             }
-            let frozen = saved.frozen.contains(&id);
-            map.frozen.store(frozen, Ordering::Relaxed);
-            maps.push(Arc::new(map));
-            live_maps.push(LiveMap {
-                id,
-                config: file,
-                spawn,
-            });
         }
 
-        let web = self.site(&config, &maps, &resources);
+        let web = self.site(&config, &maps, &assets.resources);
         let server = start_server(&config.web_server, &web);
         let cores = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
         let host = Arc::new(RenderHost {
             web: Arc::clone(&web),
         });
-        let manager = Manager::start(maps.clone(), config.limits(cores), saved.paused, host)
+        let paused = self.saved.get().unwrap_or_default().paused;
+        let manager = Manager::start(maps, config.limits(cores), paused, host)
             .map_err(|e| format!("cannot start the render threads: {e}"))?;
         let live = self
             .start_live(&config, live_maps, worlds, Arc::clone(&web))
@@ -184,18 +170,55 @@ impl Core {
         Ok(Running {
             config,
             manager,
-            maps,
             web,
             server,
             live,
-            known: identities(worlds),
+            assets,
+            known: Mutex::new(identities(worlds)),
         })
+    }
+
+    /// A map of a loaded world; `None` when it must not be shown.
+    pub(super) fn open_map(
+        &self,
+        assets: &Loaded,
+        id: String,
+        file: MapConfig,
+        world: &Facts,
+        spawn: Option<[f64; 3]>,
+    ) -> Option<(Arc<Map>, LiveMap)> {
+        for problem in markers::problems(&file.marker_sets) {
+            soulshale_plugin::warn!("map {id}: {problem}");
+        }
+        let [x, _, z] = spawn.unwrap_or_default().map(|v| v.floor() as i32);
+        // A data pack's own type is not in the client.
+        let skylight = assets.skylight.get(&world.kind).copied();
+        let source = Source {
+            world: Arc::new(ServerWorld::new(world)),
+            start: [x, z],
+            has_skylight: skylight.unwrap_or(world.environment != Environment::Nether),
+        };
+        let print = assets.fingerprint;
+        let resources = Arc::clone(&assets.resources);
+        let root = self.folder.join("data/maps");
+        let map = Map::new(&id, file.clone(), source, resources, print, &root);
+        if !is_fit_to_serve(&map) {
+            return None;
+        }
+        let frozen = self.saved.get().unwrap_or_default().frozen.contains(&id);
+        map.frozen.store(frozen, Ordering::Relaxed);
+        let live_map = LiveMap {
+            id,
+            config: file,
+            spawn,
+        };
+        Some((Arc::new(map), live_map))
     }
 
     /// What the web server serves: the web app's settings, the textures and the maps.
     fn site(&self, config: &Config, maps: &[Arc<Map>], resources: &Resources) -> Arc<web::Host> {
         let ids: Vec<&str> = maps.iter().map(|map| map.id.as_str()).collect();
-        let mut site = Site::new(
+        let site = Site::new(
             config.web_app.settings_json(&ids).to_string().into_bytes(),
             &resources.gallery.to_json(),
             self.folder.join("web"),
@@ -225,11 +248,10 @@ impl Core {
         Live::start(Setup {
             players: config.players.clone(),
             markers: config.markers,
-            maps,
-            worlds: worlds
-                .iter()
-                .map(|world| (world.handle, world.key.clone()))
-                .collect(),
+            scope: Scope {
+                maps,
+                worlds: handles(worlds),
+            },
             heads: self.folder.join(HEADS),
             web,
             hidden: Arc::new(hidden),
@@ -266,6 +288,8 @@ fn start_server(
     let limits = Limits {
         all: c.max_connections,
         per_address: c.max_connections_per_address,
+        requests: c.max_requests_per_second,
+        requests_per_address: c.max_requests_per_second_per_address,
     };
     let start = || Server::start(c.ip, c.port, limits, web.clone());
     // A reload just gave the port back; the system may need a moment.

@@ -9,7 +9,14 @@ config-version = 1
 # distribute. With true you agree that SoulMap downloads the client (about 40 MB, once per
 # Minecraft version) from Mojang for you, under the Minecraft EULA:
 # https://www.minecraft.net/eula
-# Without it nothing is drawn and the web server stays off.
+#
+# THIS ALSO PUTS THE MAP ONLINE: with the defaults below the web server listens on every
+# address of the machine (0.0.0.0:8100), without a login, and shows anyone who can reach the
+# port all mapped worlds and the players online, live. See [web-server] to change that first.
+#
+# This setting only controls the download. Without it, and without a client downloaded before,
+# nothing is drawn and the web server does not start. Once the client is in data/, the map is
+# drawn and served even with false: to take it offline, set web-server.enabled = false.
 accept-download = false
 
 [render]
@@ -56,6 +63,15 @@ max-connections = 512
 # Addresses of this machine and of local networks (a reverse proxy there) are not limited.
 # Behind a proxy elsewhere, like a CDN, all viewers share its few addresses: set 0 (no limit).
 max-connections-per-address = 64
+
+# Requests per second that are answered, of everybody together; more get the answer 429. Each
+# tile is one request. Bursts of five times this pass, as opening a map asks for many tiles at
+# once. 0: no limit.
+max-requests-per-second = 2000
+
+# The same for one address of the internet. Addresses of this machine and of local networks are
+# not limited by it, so behind a proxy or a host's gateway only the limit above counts.
+max-requests-per-second-per-address = 500
 
 # Keeps an empty server from going to sleep (performance.sleep in soulshale.toml), so the map
 # can always be reached. With false the map sleeps with the server; running renders always

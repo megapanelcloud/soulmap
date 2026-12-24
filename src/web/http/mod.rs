@@ -3,11 +3,13 @@
 
 mod clients;
 mod parse;
+mod rate;
 mod server;
 mod write;
 
 use clients::{Counted, Open};
 use parse::{Parsed, parse};
+use rate::Rates;
 pub use server::Server;
 use write::{WRITE_TIME, write_response};
 
@@ -28,13 +30,17 @@ const HEAD_TIME: Duration = Duration::from_secs(10);
 /// How long a connection stays open without a request.
 const IDLE_TIME: Duration = Duration::from_secs(30);
 
-/// How many connections are answered at once.
+/// How many connections and requests are answered.
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
     /// All of them.
     pub all: usize,
     /// Those of one address of the internet, so that it cannot take all; 0: no limit.
     pub per_address: usize,
+    /// Requests per second of everybody; 0: no limit.
+    pub requests: u32,
+    /// Requests per second of one address of the internet; 0: no limit.
+    pub requests_per_address: u32,
 }
 
 /// A request.
@@ -215,6 +221,8 @@ mod tests {
         let limits = Limits {
             all: max,
             per_address: 0,
+            requests: 0,
+            requests_per_address: 0,
         };
         Server::start(IpAddr::from([127, 0, 0, 1]), 0, limits, Arc::new(Echo)).unwrap()
     }
@@ -267,6 +275,25 @@ mod tests {
     }
 
     #[test]
+    fn too_many_requests_get_429() {
+        let limits = Limits {
+            all: 8,
+            per_address: 0,
+            requests: 1,
+            requests_per_address: 0,
+        };
+        let ip = IpAddr::from([127, 0, 0, 1]);
+        let server = Server::start(ip, 0, limits, Arc::new(Echo)).unwrap();
+        let mut text = "GET /a HTTP/1.1\r\n\r\n".repeat(6);
+        text.push_str("GET /a HTTP/1.1\r\nConnection: close\r\n\r\n");
+        let answer = talk(&server, &text);
+        // A burst of five seconds of the rate, then none; the connection stays.
+        assert_eq!(answer.matches("HTTP/1.1 200 OK").count(), 5);
+        assert_eq!(answer.matches("HTTP/1.1 429 Too Many Requests").count(), 2);
+        assert!(answer.contains("Retry-After: 1\r\n"));
+    }
+
+    #[test]
     fn a_stopped_server_frees_its_port() {
         let server = start(8);
         let address = server.address();
@@ -280,6 +307,8 @@ mod tests {
         let limits = Limits {
             all: 1000,
             per_address: 3,
+            requests: 0,
+            requests_per_address: 0,
         };
         let count = |text: &str| Counted::new(&open, text.parse().ok(), limits);
         let held: Vec<_> = (0..3).map(|_| count("203.0.113.5")).collect();

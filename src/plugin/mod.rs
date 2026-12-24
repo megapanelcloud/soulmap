@@ -1,5 +1,6 @@
 //! The plugin itself: what it registers with the server.
 
+mod faces;
 mod live;
 pub(crate) mod messages;
 pub(crate) mod service;

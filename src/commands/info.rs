@@ -25,16 +25,15 @@ impl SoulMap {
             Err(trouble) => return trouble.send(to).map(|()| 0),
         };
         let url = running.config.web_server.url();
-        message("soulmap.maps.title")
-            .arg(running.maps.len())
-            .send(to)?;
-        for map in &running.maps {
+        let maps = running.manager.maps();
+        message("soulmap.maps.title").arg(maps.len()).send(to)?;
+        for map in &maps {
             let entry = message("soulmap.maps.entry")
                 .arg(&map.config.name)
                 .arg(&map.id);
             entry.opens(&format!("{url}/#{}", map.id)).send(to)?;
         }
-        Ok(running.maps.len() as i32)
+        Ok(maps.len() as i32)
     }
 
     pub(super) fn status(&self, inv: &Invocation<'_>) -> Result<i32> {

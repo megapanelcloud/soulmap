@@ -45,7 +45,7 @@ events, commands ──> plugin ──> manager ──> map ──> render ─�
 
 | Module | Job |
 |---|---|
-| `plugin/`, `commands/`, `events/` | The only parts that know the server. `plugin/service/` starts and reloads everything on a thread of its own, `plugin/live.rs` asks for players and markers |
+| `plugin/`, `commands/`, `events/` | The only parts that know the server. `plugin/service/` starts and reloads everything on a thread of its own and adds or takes out the maps of worlds that come and go, `plugin/live.rs` asks for players and markers |
 | `engine/manager/` | Decides what is drawn when: changed places first, then what is new, from the middle outwards. Render threads, breaks, freezing |
 | `engine/map.rs` | One map: draws a job of 4×4 tiles from 9×9 chunks, if their hashes changed |
 | `engine/lowres.rs` | The far view |

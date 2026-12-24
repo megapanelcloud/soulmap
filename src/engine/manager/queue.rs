@@ -31,8 +31,10 @@ pub(super) struct Queue {
     pub(super) failed: HashMap<Cell, u32>,
     pub(super) open: HashMap<Cell, OpenRegion>,
     pub(super) pass: Option<Pass>,
-    /// Set while the map is deleted.
+    /// Set while the map is deleted or taken out.
     pub(super) closed: bool,
+    /// Whether no full update was running when last looked.
+    pub(super) complete: bool,
 }
 
 impl Queue {
@@ -48,6 +50,7 @@ impl Queue {
             open: HashMap::new(),
             pass: None,
             closed: false,
+            complete: true,
         }
     }
 

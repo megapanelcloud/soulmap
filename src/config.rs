@@ -71,6 +71,10 @@ pub struct WebServer {
     pub max_connections: usize,
     /// Of them by one address of the internet; 0: no limit.
     pub max_connections_per_address: usize,
+    /// Requests per second of everybody; 0: no limit.
+    pub max_requests_per_second: u32,
+    /// Of them by one address of the internet; 0: no limit.
+    pub max_requests_per_second_per_address: u32,
     /// Whether an empty server stays awake for the map.
     pub keep_server_awake: bool,
 }

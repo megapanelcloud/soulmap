@@ -2,6 +2,7 @@
 //! middle of the map outwards; on a few threads of its own, less of them while the server is
 //! busy.
 
+mod membership;
 mod queue;
 mod worker;
 
@@ -55,9 +56,17 @@ pub trait Host: Send + Sync + 'static {
 /// Work for the coordinator thread: it reads folders or waits.
 enum Task {
     /// Compares region files with the map.
-    Scan { map: usize, force: bool },
+    Scan { map: Arc<Map>, force: bool },
     /// Deletes a map's tiles and draws it again.
-    Purge { map: usize },
+    Purge { map: Arc<Map> },
+}
+
+impl Task {
+    fn map(&self) -> &Arc<Map> {
+        match self {
+            Task::Scan { map, .. } | Task::Purge { map } => map,
+        }
+    }
 }
 
 struct State {
@@ -134,8 +143,12 @@ impl Manager {
         paused: bool,
         host: Arc<dyn Host>,
     ) -> std::io::Result<Manager> {
-        let tasks = (0..maps.len())
-            .map(|map| Task::Scan { map, force: false })
+        let tasks = maps
+            .iter()
+            .map(|map| Task::Scan {
+                map: Arc::clone(map),
+                force: false,
+            })
             .collect();
         let shared = Arc::new(Shared {
             state: Mutex::new(State {
@@ -193,12 +206,13 @@ impl Manager {
         }
     }
 
-    fn index(&self, id: &str) -> Option<usize> {
+    fn find(&self, id: &str) -> Option<Arc<Map>> {
         self.shared
             .lock()
             .queues
             .iter()
-            .position(|queue| queue.map.id == id)
+            .find(|queue| queue.map.id == id)
+            .map(|queue| Arc::clone(&queue.map))
     }
 
     fn task(&self, task: Task) {
@@ -208,7 +222,7 @@ impl Manager {
 
     /// Starts a full update of a map. `force`: draws every tile again.
     pub fn update(&self, id: &str, force: bool) -> bool {
-        let map = self.index(id);
+        let map = self.find(id);
         map.map(|map| self.task(Task::Scan { map, force }))
             .is_some()
     }
@@ -222,24 +236,23 @@ impl Manager {
         radius: i32,
         force: bool,
     ) -> Option<usize> {
-        let map = self.index(id)?;
+        let shown = self.find(id)?;
         let range = |v: i32| {
             let job = |v: i32| v.saturating_sub(TILE_OFFSET).div_euclid(JOB);
             job(v.saturating_sub(radius))..=job(v.saturating_add(radius))
         };
-        let shown = Arc::clone(&self.shared.lock().queues[map].map);
         let jobs: Vec<Cell> = crate::logic::grid::cells(range(x), range(z))
             .filter(|&job| !shown.hides_job(job))
             .collect();
         let count = jobs.len();
-        self.shared.lock().queues[map].enqueue(jobs, force);
+        self.shared.lock().queue_mut(&shown)?.enqueue(jobs, force);
         self.shared.wake.notify_all();
         Some(count * (JOB / TILE * (JOB / TILE)) as usize)
     }
 
     /// Deletes a map's tiles and draws it again.
     pub fn purge(&self, id: &str) -> bool {
-        self.index(id)
+        self.find(id)
             .map(|map| self.task(Task::Purge { map }))
             .is_some()
     }
@@ -571,6 +584,45 @@ mod tests {
         std::fs::remove_file(&states).unwrap();
         s.idle();
         assert!(s.drawn() > drawn);
+        s.manager.stop(Duration::from_secs(5));
+    }
+
+    #[test]
+    fn a_map_comes_and_goes_while_the_others_go_on() {
+        let s = setup("manager-worlds", LIMITS, false);
+        s.idle();
+        s.near_tiles();
+        let dir = TempDir::new("manager-worlds-new");
+        let mut map = test_map(&dir, test_world(), "");
+        map.id = "second".to_owned();
+        let second = Arc::new(map);
+        s.manager.add(Arc::clone(&second));
+        until("drawn", || second.drawn.load(Ordering::Relaxed) == 25);
+        s.idle();
+        assert_eq!(s.manager.maps().len(), 2);
+        assert_eq!(s.drawn(), 25);
+
+        assert!(s.manager.remove("second", Duration::from_secs(5)));
+        assert!(!s.manager.remove("second", Duration::ZERO));
+        assert!(s.manager.progress("second").is_none());
+        // Saved on the way out.
+        assert!(dir.path().join("test/regions.json").exists());
+        // The first one goes on.
+        lock(&s.world.chunks).insert(Cell::new(3, 3), flat("glass"));
+        s.manager.chunks_changed(|_| true, &[Cell::new(3, 3)]);
+        s.idle();
+        assert_eq!(s.drawn(), 26);
+        s.manager.stop(Duration::from_secs(5));
+    }
+
+    #[test]
+    fn a_map_can_go_in_the_middle_of_its_drawing() {
+        let s = setup("manager-gone", LIMITS, true);
+        until("scanned", || s.manager.progress("test").unwrap().queued > 0);
+        s.manager.pause(false);
+        assert!(s.manager.remove("test", Duration::from_secs(5)));
+        s.idle();
+        assert!(s.manager.maps().is_empty());
         s.manager.stop(Duration::from_secs(5));
     }
 

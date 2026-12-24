@@ -16,7 +16,8 @@ impl Core {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |t| t.as_secs());
-        let maps = running.maps.iter().filter_map(|map| {
+        let shown = running.manager.maps();
+        let maps = shown.iter().filter_map(|map| {
             let progress = running.manager.progress(&map.id)?;
             let updated = map.updated.load(Ordering::Relaxed);
             Some(MapView {
