@@ -4,6 +4,7 @@
     <div class="choices">
       <div class="choice" v-for="choice of choices" :key="choice.id"
            :class="{selected: selection === choice.id}"
+           role="button" tabindex="0"
            @click="$emit('choice', choice)"
       >
         {{ choice.name }}

@@ -8,6 +8,7 @@
     <div v-if="menu.currentPage().id === 'root'">
       <SimpleButton @action="menu.openPage('maps', () => $t('maps.title'))" :submenu="true">{{ $t("maps.button") }}</SimpleButton>
       <SimpleButton @action="menu.openPage('markers', () => $t('markers.title'), {markerSet: markers})" :submenu="true">{{ $t("markers.button") }}</SimpleButton>
+      <SimpleButton v-if="playerSet" @action="menu.openPage('markers', () => $t('players.title'), {markerSet: playerSet})" :submenu="true">{{ $t("players.title") }}</SimpleButton>
       <SimpleButton @action="menu.openPage('settings', () => $t('settings.title'))" :submenu="true">{{ $t("settings.button") }}</SimpleButton>
       <SimpleButton @action="menu.openPage('info', () => $t('info.title'))" :submenu="true">{{ $t("info.button") }}</SimpleButton>
       <hr>
@@ -50,6 +51,11 @@ export default {
     return {
       appState: this.$bluemap.appState,
       markers: this.$bluemap.mapViewer.markers.data,
+    }
+  },
+  computed: {
+    playerSet() {
+      return this.markers.markerSets.find(set => set.id === "bm-players");
     }
   },
   methods: {

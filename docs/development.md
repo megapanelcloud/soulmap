@@ -67,7 +67,9 @@ Things worth knowing:
 - **`World::all` also lists unloaded worlds.** Look at `world_flag::LOADED`.
 - **Hashes decide.** A tile is drawn again when the hash of its chunks, settings or packs differs.
   When the picture is the same (something changed in a cave), nothing is written or sent. Raise
-  `RENDER_VERSION` in `map_config.rs` when the renderer draws something differently.
+  `RENDER_VERSION` in `map_config.rs` when the renderer draws something differently. A new
+  version alone draws nothing again: a release that changes what is drawn sets `DRAWN_SINCE` in
+  `src/plugin/service/inputs.rs` to its version.
 - **Formats are BlueMap's.** Tiles (`tiles/0/x../z...prbm`), the far view (`tiles/1..3/*.png`: colours
   above, heights and light below), `textures.json`, `settings.json` and `live/*.json` are what
   BlueMap's web app reads. Do not change them on one side only.

@@ -5,7 +5,7 @@ of it. SoulMap is not made or endorsed by the BlueMap project.
 
 | Part | Where | What was done |
 |---|---|---|
-| Web app | `webapp/`, built into `assets/web/` | Taken over; name, logo, colours and the face of players without a skin changed; player names are shown as text instead of HTML |
+| Web app | `webapp/`, built into `assets/web/` | Taken over; name, logo, colours and the face of players without a skin changed; player names are shown as text instead of HTML; some styles and German and English texts changed, connection and loading hints and keyboard use of the buttons added |
 | Resource extensions (models of chests, signs, banners, ... and block settings) | `assets/extensions/` | Taken over unchanged |
 | Renderer, tile formats (PRBM, far view), resource pack loading, settings | `src/` | Written anew in Rust after BlueMap's Java code, compatible with its web app |
 

@@ -1,5 +1,5 @@
 <template>
-  <div class="map-button" :class="{selected: map.id === selectedMapId}" @click="switchMap(map.id)" :title="map.id">
+  <div class="map-button" :class="{selected: map.id === selectedMapId}" role="button" tabindex="0" @click="switchMap(map.id)" :title="map.id">
     <span class="sky" :style="{color: 'rgb(' + map.skyColor.r * 255 + ',' + map.skyColor.g * 255 + ',' + map.skyColor.b * 255 + ')'}">&bull;</span>
     <span class="name">{{map.name}}</span>
   </div>

@@ -34,7 +34,9 @@ and [docs/development.md](docs/development.md).
 - **Do not put Minecraft's files into the repository or the package.** The client is downloaded only
   with the admin's consent (`accept-download`).
 - **BlueMap's notices stay**: `NOTICE.md`, `webapp/LICENSE`, the line in the web app's menu.
-  `webapp/` and `assets/extensions/` are BlueMap's: change them as little as possible.
+  `webapp/` and `assets/extensions/` are BlueMap's: change them as little as possible. SoulMap's
+  own parts are `webapp/src/js/soulmap/`, `webapp/src/components/SoulMap/` and
+  `webapp/src/scss/soulmap.scss`.
 
 ## Code rules
 

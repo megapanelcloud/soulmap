@@ -1,9 +1,13 @@
 <template>
   <div id="app" :class="{'theme-light': appState.theme === 'light', 'theme-dark': appState.theme === 'dark', 'theme-contrast': appState.theme === 'contrast'}">
     <FreeFlightMobileControls v-if="mapViewer.mapState === 'loaded' && appState.controls.state === 'free'" />
-    <ZoomButtons v-if="showMapMenu && appState.controls.showZoomButtons && appState.controls.state !== 'free'" />
     <ControlBar />
-    <div v-if="mapViewer.mapState !== 'loaded'" class="map-state-message">{{ $t("map." + mapViewer.mapState) }}</div>
+    <ZoomButtons v-if="showMapMenu && appState.controls.showZoomButtons && appState.controls.state !== 'free'" />
+    <div v-if="mapViewer.mapState !== 'loaded'" class="map-state-message" :class="mapViewer.mapState" role="status">
+      {{ $t("map." + mapViewer.mapState) }}
+      <button v-if="mapViewer.mapState === 'errored'" type="button" @click="reload">{{ $t("soulmap.retry") }}</button>
+    </div>
+    <ConnectionNotice />
     <MainMenu :menu="appState.menu" />
   </div>
 </template>
@@ -13,6 +17,7 @@ import ControlBar from "./components/ControlBar/ControlBar.vue";
 import MainMenu from "./components/Menu/MainMenu.vue";
 import FreeFlightMobileControls from "./components/Controls/FreeFlightMobileControls.vue";
 import ZoomButtons from "./components/Controls/ZoomButtons.vue";
+import ConnectionNotice from "./components/SoulMap/ConnectionNotice.vue";
 
 export default {
   name: 'App',
@@ -20,11 +25,17 @@ export default {
     FreeFlightMobileControls,
     MainMenu,
     ControlBar,
-    ZoomButtons
+    ZoomButtons,
+    ConnectionNotice
   },
   computed: {
     showMapMenu() {
       return this.mapViewer.mapState === "loading" || this.mapViewer.mapState === "loaded";
+    }
+  },
+  methods: {
+    reload() {
+      location.reload();
     }
   },
   data() {

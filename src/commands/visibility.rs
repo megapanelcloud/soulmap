@@ -31,11 +31,11 @@ impl SoulMap {
             return Err(problem("soulmap.error.players-only"));
         };
         let still = self.hide(inv.sender(), player, hidden)?;
-        Ok(message(match (hidden, still) {
-            (true, _) => "soulmap.hide.self",
-            (_, true) => "soulmap.show.still-hidden",
-            _ => "soulmap.show.self",
-        }))
+        Ok(match (hidden, still) {
+            (true, _) => message("soulmap.hide.self").types("/soulmap show"),
+            (_, true) => problem("soulmap.show.still-hidden"),
+            _ => message("soulmap.show.self"),
+        })
     }
 
     pub(super) fn hide_other(&self, inv: &Invocation<'_>, hidden: bool) -> Answer {

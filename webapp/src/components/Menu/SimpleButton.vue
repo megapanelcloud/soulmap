@@ -1,5 +1,5 @@
 <template>
-<div class="simple-button" :class="{active: active}" @click="$emit('action')">
+<div class="simple-button" :class="{active: active}" role="button" tabindex="0" @click="$emit('action')">
   <div class="label"><slot /></div>
   <div class="submenu-icon" v-if="submenu">
     <svg viewBox="0 0 30 30">

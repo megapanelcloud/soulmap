@@ -29,6 +29,7 @@ impl SoulMap {
         message("soulmap.maps.title").arg(maps.len()).send(to)?;
         for map in &maps {
             let entry = message("soulmap.maps.entry")
+                .line()
                 .arg(&map.config.name)
                 .arg(&map.id);
             entry.opens(&format!("{url}/#{}", map.id)).send(to)?;
@@ -58,11 +59,13 @@ impl SoulMap {
         match &running.server {
             Some(Err(error)) => problem("soulmap.status.web-failed").arg(error),
             Some(Ok(server)) => message("soulmap.status.web")
+                .opens(&running.config.web_server.url())
                 .arg(server.address())
                 .arg(server.connections())
                 .arg(running.web.site().viewers()),
             None => message("soulmap.status.web-off"),
         }
+        .line()
         .send(to)?;
         for map in &self.core.view().maps {
             let line = if map.frozen {
@@ -86,7 +89,7 @@ impl SoulMap {
             } else {
                 message("soulmap.status.idle").arg(&map.name).arg(map.drawn)
             };
-            line.send(to)?;
+            line.line().send(to)?;
         }
         Ok(1)
     }

@@ -294,6 +294,23 @@ mod tests {
     }
 
     #[test]
+    fn the_page_of_a_busy_map_asks_again_by_itself() {
+        let limits = Limits {
+            all: 8,
+            per_address: 0,
+            requests: 1,
+            requests_per_address: 0,
+        };
+        let ip = IpAddr::from([127, 0, 0, 1]);
+        let server = Server::start(ip, 0, limits, Arc::new(Echo)).unwrap();
+        let mut text = "GET /a HTTP/1.1\r\n\r\n".repeat(5);
+        text.push_str("GET / HTTP/1.1\r\nConnection: close\r\n\r\n");
+        let answer = talk(&server, &text);
+        assert!(answer.contains("Refresh: 3\r\n"), "{answer}");
+        assert!(answer.contains("The map is busy"));
+    }
+
+    #[test]
     fn a_stopped_server_frees_its_port() {
         let server = start(8);
         let address = server.address();

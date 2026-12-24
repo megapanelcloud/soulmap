@@ -1,5 +1,5 @@
 <template>
-<div class="switch-button" @click="$emit('action')">
+<div class="switch-button" role="button" tabindex="0" :aria-pressed="on" @click="$emit('action')">
   <div class="label"><slot /></div>
   <SwitchHandle :on="on" />
 </div>

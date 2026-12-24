@@ -1,0 +1,207 @@
+// SoulMap's look on top of BlueMap's: one accent colour, rounded groups, visible keyboard focus,
+// readable loading and connection states.
+@import "variables.scss";
+
+$radius: 0.4em;
+
+#app {
+  [role="button"]:focus-visible, button:focus-visible, input:focus-visible, a:focus-visible {
+    outline: 2px solid var(--theme-accent);
+    outline-offset: -2px;
+  }
+
+  .map-state-message, .connection-notice > div {
+    display: flex;
+    align-items: center;
+    gap: 0.75em;
+    white-space: nowrap;
+    padding: 0.75em 1.25em;
+    border-radius: $radius;
+    background-color: var(--theme-bg);
+    color: var(--theme-fg);
+    box-shadow: 0 2px 12px #0008;
+    line-height: 1.4em;
+  }
+
+  .map-state-message {
+    pointer-events: auto;
+    flex-wrap: wrap;
+    justify-content: center;
+
+    &.errored {
+      white-space: normal;
+      width: max-content;
+      max-width: 80vw;
+      box-sizing: border-box;
+    }
+
+    button {
+      font: inherit;
+      cursor: pointer;
+      padding: 0.3em 1em;
+      border: none;
+      border-radius: $radius;
+      background-color: var(--theme-accent);
+      color: var(--theme-on-accent);
+    }
+  }
+
+  .connection-notice {
+    position: fixed;
+    top: 3.5em;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 1;
+
+    > div {
+      font-size: 0.9em;
+      white-space: normal;
+      margin: 0 0.75em;
+      border-left: 4px solid var(--theme-accent);
+    }
+  }
+
+  .spinner, .map-state-message.loading::before {
+    content: "";
+    flex-shrink: 0;
+    width: 1em;
+    height: 1em;
+    border-radius: 50%;
+    border: 2px solid var(--theme-bg-light);
+    border-top-color: var(--theme-accent);
+    animation: soulmap-spin 0.9s linear infinite;
+  }
+
+  @media (min-width: $mobile-break) {
+    // Each group of the bar has round ends.
+    .control-bar > :first-child, .control-bar > .space + * {
+      border-radius: $radius 0 0 $radius;
+    }
+
+    .control-bar > :has(+ .space), .control-bar > :last-child {
+      border-radius: 0 $radius $radius 0;
+    }
+
+    .control-bar > :first-child:has(+ .space), .control-bar > .space + :has(+ .space) {
+      border-radius: $radius;
+    }
+
+    .control-bar > .pos-input {
+      overflow: hidden;
+    }
+  }
+
+  #zoom-buttons {
+    border-radius: $radius;
+    overflow: hidden;
+  }
+
+  .side-menu {
+    .simple-button, .switch-button, .map-button, .marker-set > .info, .marker-item .marker-button {
+      border-radius: $radius;
+    }
+
+    .simple-button.active, .map-button.selected {
+      background-color: var(--theme-bg-hover);
+      box-shadow: inset 3px 0 0 var(--theme-accent);
+    }
+
+    .choice-box, .group {
+      border-radius: $radius;
+    }
+
+    .choice-box {
+      line-height: 1.3em;
+    }
+
+    .choice-box .choices .choice.selected {
+      background-color: var(--theme-bg-hover);
+      box-shadow: inset 0 -3px 0 var(--theme-accent);
+    }
+
+    // Dark sky colours would not be seen on the dark theme.
+    .map-button .sky {
+      box-shadow: 0 0 0 1px var(--theme-fg-light);
+      margin-top: 0.75em;
+      margin-left: 0.75em;
+      margin-right: 0.5em;
+      background-color: currentColor;
+      font-size: 1em;
+      line-height: 0;
+      overflow: hidden;
+      text-indent: -9em;
+    }
+
+    .empty-note {
+      text-align: center;
+      color: var(--theme-fg-light);
+      line-height: 1.4em;
+      margin: 2em 0.5em;
+    }
+
+    .info-content {
+      line-height: 1.4em;
+
+      img {
+        width: 6em !important;
+        margin: 1em auto 1.5em !important;
+      }
+
+      table tr {
+        th, td {
+          border: none;
+          border-bottom: 1px solid var(--theme-bg-hover);
+          padding: 0.4em 0.25em;
+          vertical-align: top;
+        }
+
+        th {
+          width: 35%;
+          color: var(--theme-fg-light);
+        }
+      }
+
+      kbd {
+        display: inline-block;
+        line-height: 1.3em;
+        margin: 0.1em 0;
+        padding: 0 0.35em;
+        font-family: inherit;
+        background-color: var(--theme-bg-hover);
+        border: 1px solid var(--theme-bg-light);
+      }
+    }
+  }
+}
+
+#bm-app-err {
+  .bm-app-err-main {
+    font-size: 1.3em;
+    margin-bottom: 0.75em;
+  }
+
+  > div {
+    width: min(90vw, 30em);
+    line-height: 1.5em;
+  }
+
+  button {
+    font: inherit;
+    cursor: pointer;
+    margin-top: 1.5em;
+    padding: 0.5em 1.5em;
+    border: none;
+    border-radius: $radius;
+    background-color: var(--theme-accent);
+    color: var(--theme-on-accent);
+  }
+}
+
+@keyframes soulmap-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

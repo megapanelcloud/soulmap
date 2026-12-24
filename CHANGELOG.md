@@ -3,6 +3,28 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), versions follow
 [SemVer](https://semver.org).
 
+## 0.2.2
+
+### Changed
+
+- The web map looks cleaner: one accent colour, rounded groups, a readable loading hint, a tidier
+  info page (its tables no longer overlap on phones) and better German texts.
+- Chat answers start with the plugin's name and use the same colours everywhere. The commands of
+  the help can be clicked, and the link to the map is underlined.
+
+### Added
+
+- The web map says when it lost the connection or is too busy (`429`) and goes on by itself; its
+  own page does the same instead of claiming that WebGL is missing.
+- "Players" in the menu (phones had no button for the list), and texts for an empty list and an
+  empty search.
+- The buttons of the web map work with Tab, Enter and Space; Escape closes the menu.
+
+### Fixed
+
+- A click on `hide|show <player>` in the help typed a command that does not exist.
+- An update no longer draws all maps again when nothing about the drawing changed.
+
 ## 0.2.1
 
 ### Changed

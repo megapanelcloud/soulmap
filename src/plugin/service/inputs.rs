@@ -58,10 +58,14 @@ pub(super) fn read_maps(
     Ok(maps)
 }
 
+/// The last release that changed what is drawn. Set it to the new version when tiles of the one
+/// before may not be kept; an update across it draws the maps again.
+const DRAWN_SINCE: &str = "0.2.1";
+
 /// A number that changes with the resource packs and the client.
 pub(super) fn fingerprint(paths: &[PathBuf]) -> u64 {
     let mut hash = Hasher::default();
-    hash.write_str(env!("CARGO_PKG_VERSION"));
+    hash.write_str(DRAWN_SINCE);
     hash.write(EXTENSIONS.iter().map(|(_, bytes)| bytes.len() as u64).sum());
     for path in paths {
         hash_files(path, &mut hash);

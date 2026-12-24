@@ -1,6 +1,6 @@
 <template>
   <div class="marker-set" :title="markerSet.id">
-    <div class="info" @click="toggle">
+    <div class="info" role="button" tabindex="0" @click="toggle">
       <div class="marker-set-switch">
         <div class="label">{{ label }}</div>
         <SwitchHandle :on="markerSet.visible" v-if="markerSet.toggleable"/>
@@ -8,7 +8,7 @@
       <div class="stats">
         <div v-if="filteredMarkerCount > 0">
           {{ filteredMarkerCount }}
-          {{ $t('markers.marker', filteredMarkerCount) }}
+          {{ $t(markerSet.id === 'bm-players' ? 'soulmap.player' : 'markers.marker', filteredMarkerCount) }}
         </div>
         <div v-if="filteredMarkerSetCount > 0">
           {{ filteredMarkerSetCount }}
@@ -18,6 +18,7 @@
     </div>
     <div class="open-menu-button"
          :class="{active: active}"
+         role="button" :tabindex="active ? 0 : -1" :aria-label="label"
          @click="more($event)">
       <svg viewBox="0 0 30 30">
         <path d="M25.004,9.294c0,0.806-0.75,1.46-1.676,1.46H6.671c-0.925,0-1.674-0.654-1.674-1.46l0,0

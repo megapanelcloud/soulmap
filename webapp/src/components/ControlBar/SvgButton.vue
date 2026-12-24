@@ -1,5 +1,5 @@
 <template>
-  <div class="svg-button" :class="{active: active}" @click="$emit('action', $event)">
+  <div class="svg-button" :class="{active: active}" role="button" tabindex="0" :aria-label="$attrs.title" @click="$emit('action', $event)">
     <slot />
   </div>
 </template>

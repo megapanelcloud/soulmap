@@ -1,5 +1,6 @@
 <template>
 <div>
+  <p v-if="noPlayers" class="empty-note">{{ $t("soulmap.noPlayers") }}</p>
   <div class="marker-sets">
     <MarkerSet v-for="markerSet of filteredMarkerSets" :key="markerSet.id" :marker-set="markerSet" @more="openMore(markerSet)" />
   </div>
@@ -17,6 +18,7 @@
         @choice="filter.order = $event.id"
     />
     <MarkerItem v-for="marker of filteredMarkers" :key="marker.id" :marker="marker" />
+    <p v-if="filteredMarkers.length === 0 && filter.search" class="empty-note">{{ $t("soulmap.noResults") }}</p>
   </div>
 </div>
 </template>
@@ -48,6 +50,9 @@ export default {
   computed: {
     thisMarkerSet() {
       return this.menu.currentPage().markerSet;
+    },
+    noPlayers() {
+      return this.thisMarkerSet.id === "bm-players" && !this.thisMarkerSet.markers.some(marker => marker.listed);
     },
     filteredMarkers() {
       return this.thisMarkerSet.markers.filter(marker => {

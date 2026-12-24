@@ -170,7 +170,7 @@ pub(super) fn serve(
         let response = if allowed() {
             handler.handle(&request)
         } else {
-            Response::status(429).with("Retry-After", "1")
+            too_many(&request)
         };
         let stays = request.keep_alive
             && !matches!(response.body, Body::Stream(_))
@@ -180,4 +180,17 @@ pub(super) fn serve(
             return Ok(());
         }
     }
+}
+
+/// The answer to a request above the limit. The map's page says so and asks again by itself; for
+/// everything else the web app shows its own notice.
+fn too_many(request: &Request) -> Response {
+    let response = Response::status(429).with("Retry-After", "1");
+    if !matches!(request.path.as_str(), "/" | "/index.html") {
+        return response;
+    }
+    response
+        .with("Content-Type", "text/html; charset=utf-8")
+        .with("Refresh", "3")
+        .body(Body::Static(include_bytes!("../busy.html")))
 }

@@ -8,10 +8,16 @@ use soulshale_plugin::{ClickEvent, HoverEvent, Sender, TextColor};
 
 const ENGLISH: &str = include_str!("../../lang/en_us.json");
 
-/// The colour of texts and of what stands out in them.
-const TEXT: &str = "#e8dcb5";
-const ACCENT: &str = "#ffd21f";
+/// The colours of texts, of values in them, of the name and of links, of separators and of
+/// problems.
+const TEXT: &str = "#b4b4b4";
+const VALUE: &str = "#ffffff";
+const ACCENT: &str = "#f1ad71";
+const MUTED: &str = "#666666";
 const ERROR: &str = "#ff6b5e";
+
+/// Stands before every answer.
+const NAME: &str = "SoulMap";
 
 fn english(key: &str) -> &'static str {
     static TEXTS: OnceLock<HashMap<String, String>> = OnceLock::new();
@@ -60,6 +66,8 @@ pub struct Message {
     hover: Option<Box<Message>>,
     /// Shown before the text as it is.
     lead: Option<String>,
+    /// A line below an answer: without the name in front.
+    line: bool,
 }
 
 /// A text by its key.
@@ -71,6 +79,7 @@ pub fn message(key: &'static str) -> Message {
         click: None,
         hover: None,
         lead: None,
+        line: false,
     }
 }
 
@@ -114,38 +123,64 @@ impl Message {
         self
     }
 
-    /// Shows a command before the text; a click types it.
-    pub fn command(mut self, command: &str) -> Message {
-        // Only up to the first argument: that is for the player to fill in.
-        let typed = command.split(['<', '[']).next().unwrap_or("");
-        self.click = Some(Box::new(ClickEvent::SuggestCommand(typed.to_owned())));
-        self.lead = Some(command.to_owned());
+    /// Types a command into the chat on a click.
+    pub fn types(mut self, command: &str) -> Message {
+        let typed = typed(command);
+        self.hover = Some(Box::new(message("soulmap.command.hover").arg(&typed)));
+        self.click = Some(Box::new(ClickEvent::SuggestCommand(typed)));
         self
     }
 
-    fn component(&self) -> Component {
-        let accent = || color(ACCENT);
+    /// A line of a help that shows a command before the text; a click types it.
+    pub fn command(mut self, command: &str) -> Message {
+        self.lead = Some(command.to_owned());
+        self.line().types(command)
+    }
+
+    /// A line of a list: without the name in front.
+    pub fn line(mut self) -> Message {
+        self.line = true;
+        self
+    }
+
+    /// The text itself in its colours.
+    fn body(&self) -> Component {
         let args = self.args.iter().map(|arg| match arg {
-            Arg::Text(text) => Component::text(text.as_str()).color(accent()),
-            Arg::Message(message) => message.component().color(accent()),
+            Arg::Text(text) => Component::text(text.as_str()).color(color(VALUE)),
+            Arg::Message(message) => message.body().color(color(VALUE)),
         });
-        let mut text = Component::translatable(self.key)
+        Component::translatable(self.key)
             .args(args)
             .fallback(self.english())
-            .color(color(self.color));
-        if let Some(lead) = &self.lead {
-            text = Component::empty()
-                .append(Component::text(lead.as_str()).color(accent()))
-                .append(Component::text(" - ").color(color(TEXT)))
-                .append(text);
+            .color(color(self.color))
+    }
+
+    fn component(&self) -> Component {
+        let muted = |text: &str| Component::text(text).color(color(MUTED));
+        let mut text = self.body();
+        if matches!(self.click.as_deref(), Some(ClickEvent::OpenUrl(_))) {
+            text = text.color(color(ACCENT)).underlined();
         }
+        let mut whole = Component::empty();
+        match &self.lead {
+            Some(lead) => {
+                let lead = Component::text(lead.as_str()).color(color(VALUE));
+                whole = whole.append(lead).append(muted(" - "));
+            }
+            None if self.line => whole = whole.append(muted(" \u{2022} ")),
+            None => {
+                let name = Component::text(NAME).color(color(ACCENT)).bold();
+                whole = whole.append(name).append(muted(" \u{bb} "));
+            }
+        }
+        whole = whole.append(text);
         if let Some(click) = &self.click {
-            text = text.click(ClickEvent::clone(click));
+            whole = whole.click(ClickEvent::clone(click));
         }
         if let Some(hover) = &self.hover {
-            text = text.hover(HoverEvent::text(hover.component()));
+            whole = whole.hover(HoverEvent::text(hover.body()));
         }
-        text
+        whole
     }
 
     /// The English text, for the console.
@@ -172,6 +207,16 @@ impl Message {
                 Ok(())
             }
         }
+    }
+}
+
+/// What a click on a command of the help types: up to the first argument, which is for the player
+/// to fill in, and the first of several words to choose from.
+fn typed(command: &str) -> String {
+    let fixed = command.split(['<', '[']).next().unwrap_or("");
+    match fixed.split_once('|') {
+        Some((first, _)) => format!("{first} "),
+        None => fixed.to_owned(),
     }
 }
 
@@ -241,9 +286,20 @@ mod tests {
     }
 
     #[test]
+    fn a_click_types_a_command_the_server_knows() {
+        assert_eq!(typed("/soulmap maps"), "/soulmap maps");
+        assert_eq!(typed("/soulmap purge <map>"), "/soulmap purge ");
+        assert_eq!(typed("/soulmap hide|show <player>"), "/soulmap hide ");
+        assert_eq!(
+            typed("/soulmap update [<map>|here <radius>]"),
+            "/soulmap update "
+        );
+    }
+
+    #[test]
     fn the_console_sees_addresses() {
         let text = message("soulmap.link").opens("http://x/#a").plain();
-        assert_eq!(text, "Open the map here: http://x/#a");
+        assert_eq!(text, "Open the map at your position: http://x/#a");
         let text = message("soulmap.help.maps")
             .command("/soulmap maps")
             .plain();

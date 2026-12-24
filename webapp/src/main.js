@@ -28,6 +28,9 @@ import App from './App.vue';
 import * as BlueMap from "./js/BlueMap";
 import {BlueMapApp} from "./js/BlueMapApp";
 import {i18nModule, loadLanguageSettings} from "./i18n";
+import {watchConnection} from "./js/soulmap/connection";
+import {keyboardControls} from "./js/soulmap/keyboard";
+import {showErrorScreen} from "./js/soulmap/errorScreen";
 
 // utils
 String.prototype.includesCI = function (val) {
@@ -36,9 +39,11 @@ String.prototype.includesCI = function (val) {
 
 // bluemap app
 async function load() {
+  watchConnection();
   try {
     const bluemap = new BlueMapApp(document.getElementById("map-container"));
     window.bluemap = bluemap;
+    keyboardControls(bluemap);
     window.BlueMap = BlueMap;
 
     // init vue
@@ -59,15 +64,7 @@ async function load() {
 
   } catch (e) {
     console.error("Failed to load BlueMap webapp!", e);
-    document.body.innerHTML = `
-    <div id="bm-app-err">
-      <div>
-        <img src="assets/logo.png" alt="SoulMap logo">
-        <div class="bm-app-err-main">Failed to load the map!</div>
-        <div class="bm-app-err-hint">Make sure you have <a href="https://get.webgl.org/webgl2/">WebGL2</a> enabled on your browser.</div>
-      </div>
-    </div>
-  `;
+    showErrorScreen();
   }
 }
 

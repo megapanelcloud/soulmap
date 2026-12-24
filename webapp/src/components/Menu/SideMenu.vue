@@ -1,8 +1,8 @@
 <template>
   <Transition name="side-menu" @enter="buttonEnterAnimation(); $emit('enter', $event)">
     <div class="side-menu" v-if="open">
-      <MenuButton :close="open && rendered" :back="back" @action="$emit('back', $event)" />
-      <MenuButton class="full-close" v-if="open && back" :close="true" @action="$emit('close', $event)" />
+      <MenuButton :close="open && rendered" :back="back" :title="$t(back ? 'soulmap.back' : 'soulmap.close')" @action="$emit('back', $event)" />
+      <MenuButton class="full-close" v-if="open && back" :close="true" :title="$t('soulmap.close')" @action="$emit('close', $event)" />
       <div class="title">{{ title }}</div>
       <div class="content">
         <slot />
