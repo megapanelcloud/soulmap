@@ -157,7 +157,10 @@ impl Shared {
                     return;
                 }
                 match state.tasks.pop_front() {
-                    Some(task) => Some(task),
+                    Some(task) => {
+                        state.working = true;
+                        Some(task)
+                    }
                     None => {
                         state = self.wait(state, Duration::from_millis(500));
                         drop(state);
@@ -170,6 +173,7 @@ impl Shared {
                 Some(Task::Purge { map }) => self.purge(&map),
                 None => {}
             }
+            self.lock().working = false;
             let every = self.limits.full_update;
             if !every.is_zero() && looked.elapsed() >= every {
                 looked = Instant::now();

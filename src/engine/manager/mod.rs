@@ -72,6 +72,8 @@ impl Task {
 struct State {
     queues: Vec<Queue>,
     tasks: VecDeque<Task>,
+    /// A task is off the list and not done: its jobs may not be queued yet.
+    working: bool,
     paused: bool,
     stopping: bool,
     /// How many threads may draw now.
@@ -154,6 +156,7 @@ impl Manager {
             state: Mutex::new(State {
                 queues: maps.into_iter().map(Queue::new).collect(),
                 tasks,
+                working: false,
                 paused,
                 stopping: false,
                 allowed: limits.threads.max(1),
@@ -284,6 +287,7 @@ impl Manager {
     pub fn activity(&self) -> (Activity, usize) {
         let state = self.shared.lock();
         let busy = !state.tasks.is_empty()
+            || state.working
             || state
                 .queues
                 .iter()
@@ -420,10 +424,11 @@ mod tests {
     fn a_new_world_is_drawn_and_saved() {
         let s = setup("manager-new", LIMITS, false);
         s.idle();
-        until("saved", || s.dir.path().join("test/regions.json").exists());
         // 8×8 chunks are 128 blocks: tiles 0 to 3, and -1 with the blocks 0 and 1.
         assert_eq!(s.near_tiles().len(), 25);
-        assert!(s.dir.path().join("test/tiles/1/x0/z0.png").exists());
+        // The far view is written shortly after the last job.
+        let far = s.dir.path().join("test/tiles/1/x0/z0.png");
+        until("saved", || far.exists());
         assert_eq!(s.manager.progress("test").unwrap().done(), 1.0);
         s.manager.stop(Duration::from_secs(5));
 
