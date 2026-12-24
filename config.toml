@@ -1,0 +1,116 @@
+# SoulMap: a 3D web map of your worlds, a native port of BlueMap.
+# Each map has its own file in the folder maps/. Docs: docs/configuration.md of the plugin.
+# After a change: /soulmap reload (render threads and web server included).
+
+# Do not change: tells the plugin which version of this file it reads.
+config-version = 1
+
+# SoulMap draws with the models and textures of the Minecraft client, which only Mojang may
+# distribute. With true you agree that SoulMap downloads the client (about 40 MB, once per
+# Minecraft version) from Mojang for you, under the Minecraft EULA:
+# https://www.minecraft.net/eula
+# Without it nothing is drawn and the web server stays off.
+accept-download = false
+
+[render]
+# Threads that draw. 0: a third of the machine's cores, at least one.
+threads = 0
+
+# Milliseconds per tick above which threads take breaks, down to one. 0 turns that off.
+max-mspt = 40.0
+
+# Stops drawing while this many players are online. 0 turns that off.
+player-limit = 0
+
+# How long a changed place waits before it is drawn again, so building does not draw it over
+# and over.
+update-cooldown-seconds = 15
+
+# How often all region files are compared with the maps. Changes arrive on their own; this
+# finds files that were changed while the server was off or by other programs. 0: only when
+# the server starts.
+full-update-minutes = 1440
+
+[maps]
+# Every loaded world without a map gets one (a file in maps/), except these.
+# Example: ["minecraft:the_nether"]
+ignore-worlds = []
+
+[web-server]
+# Off: the maps are drawn, but nobody can open them. It stays on behind a reverse proxy
+# (docs/reverse-proxy.md).
+enabled = true
+
+# "127.0.0.1" when a reverse proxy on the same machine is in front.
+ip = "0.0.0.0"
+port = 8100
+
+# The address players get with /soulmap link and in %soulmap_url%, e.g.
+# "https://map.example.org". Empty: http://localhost:<port>.
+public-url = ""
+
+# Open connections; every open map needs up to about seven.
+max-connections = 512
+
+# How many of them one address of the internet may hold, so that nobody can take all of them.
+# Addresses of this machine and of local networks (a reverse proxy there) are not limited.
+# Behind a proxy elsewhere, like a CDN, all viewers share its few addresses: set 0 (no limit).
+max-connections-per-address = 64
+
+# Keeps an empty server from going to sleep (performance.sleep in soulshale.toml), so the map
+# can always be reached. With false the map sleeps with the server; running renders always
+# finish first.
+keep-server-awake = true
+
+[web-app]
+# Remembers each viewer's settings in their browser.
+use-cookies = true
+# Opens maps from above instead of tilted.
+default-to-flat-view = false
+# Opens the map here: the part of an address after the "#", e.g.
+# "overworld:0:64:0:500:0:0:0:0:perspective". Empty: the first map.
+start-location = ""
+# How near and far viewers can zoom, in blocks.
+min-zoom-distance = 5
+max-zoom-distance = 100000
+# Sharpness: 0.5 low, 1 normal, 2 high.
+resolution-default = 1.0
+# View distance of the 3D models and of the far view, in blocks.
+hires-slider = { min = 0, default = 100, max = 500 }
+lowres-slider = { min = 500, default = 2000, max = 7000 }
+# Addresses of extra scripts and styles. Own files go to the folder web/ and are named by
+# their path in it, e.g. ["custom.css"].
+scripts = []
+styles = []
+
+[players]
+# Shows online players on the map.
+enabled = true
+# How often their positions are sent, in milliseconds (at least 250).
+update-interval-ms = 1000
+# Players in these game modes are not shown: survival, creative, adventure, spectator.
+hide-game-modes = ["spectator"]
+# Hides players another plugin made invisible to everybody by default. A vanish that hides
+# somebody from single viewers only is not detected: give your team soulmap.hidden.
+hide-vanished = true
+# Hides players with the invisibility effect.
+hide-invisible = true
+# Hides sneaking players.
+hide-sneaking = false
+# Hides players at places with less sky light than this (0 to 15; 0 turns it off): shows only
+# who is outside, e.g. 1.
+hide-below-sky-light = 0
+# The same with block light.
+hide-below-block-light = 0
+# Leaves players in other worlds out of a map's player list.
+hide-in-other-worlds = false
+# The name on the map. Placeholders of other plugins work, e.g. "%perms_prefix%{name}".
+name-format = "{name}"
+# Fetches skins from Mojang for the faces on the map; otherwise everybody is Steve.
+skin-download = true
+
+[markers]
+# Marks the spawn of the world on its map.
+spawn = true
+# How often placeholders in markers are filled in again, in seconds.
+update-interval-seconds = 10

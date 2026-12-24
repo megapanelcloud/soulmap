@@ -1,0 +1,12 @@
+id = "soulmap"
+name = "SoulMap"
+version = "0.2.0"
+api = "1.0"
+library = "soulmap"
+threading = "concurrent"
+# Holds an empty server awake itself, as long as config.toml says so (keep-server-awake).
+sleep-safe = true
+uses = ["files", "network"]
+# Loaded first when present, so their placeholders and permissions are there.
+soft-depends = ["soulshale-perms", "soulshale-placeholders"]
+description = "3D web map for Soulshale servers"

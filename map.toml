@@ -1,0 +1,74 @@
+# A SoulMap map. Each file in this folder is one map; the file name is its id (in the
+# address of the web app). A world without a map gets a new file on the next start; to leave a
+# world out, add it to `ignore-worlds` in config.toml.
+# After a change: /soulmap reload
+
+# The world it shows. Several maps may show the same world, e.g. one with and one without caves.
+world = "${world}"
+
+# Its name in the web app.
+name = "${name}"
+
+# Maps with lower numbers come first.
+sorting = ${sorting}
+
+# Where the map opens, [x, z]. The world's spawn when not set.
+#start-pos = [0, 0]
+
+# Colours of the sky and of the void below the world.
+sky-color = "${sky-color}"
+void-color = "${void-color}"
+
+# How bright the sun is when the map opens, 0 to 1.
+sky-light = 1.0
+
+# The light every block has even in darkness, 0 to 1.
+ambient-light = ${ambient-light}
+
+# Leaves out faces below this height that get no sky light: caves. Makes tiles much smaller.
+# 10000 removes caves everywhere, -10000 keeps all.  (Changes render the map again.)
+remove-caves-below-y = ${remove-caves-below-y}
+
+# Only what lies this many blocks below the sea floor counts as a cave, so deep water stays.
+# 10000 turns that off.  (Changes render the map again.)
+cave-detection-ocean-floor = -5
+
+# Keeps caves that are lit by torches, lava and the like.  (Changes render the map again.)
+cave-detection-uses-block-light = false
+
+# Shows only chunks players were near for this many ticks (20 = one second).
+min-inhabited-time = 0
+
+# Which part of the world is shown. Without entries everything; the last entry that contains a
+# block decides. Types: "box" (min-x, max-x, min-z, max-z), "circle" (center-x, center-z,
+# radius), "ellipse" (radius-x, radius-z), "polygon" (shape = [[x, z], ...]); all with min-y,
+# max-y and subtract = true to cut out.  (Changes render the map again.)
+render-mask = []
+
+# Draws the cut where the mask ends, with this sky light (0 to 15).
+render-edges = true
+edge-light-strength = 8
+
+# The views the web app offers. With only the flat view tiles are smaller.
+enable-perspective-view = true
+enable-flat-view = true
+enable-free-flight-view = true
+
+# The 3D models near the camera. Without them only the far view is rendered: fast and small.
+enable-hires = true
+
+# Draws chunks whose light is not known yet fully lit instead of waiting for it.
+ignore-missing-light-data = false
+
+# Fixed markers. Labels and details may use placeholders such as %server_online%.
+#[marker-sets.places]
+#label = "Places"
+#toggleable = true
+#default-hidden = false
+#sorting = 0
+#
+#[marker-sets.places.markers.spawn]
+#type = "poi"                       # poi, html, line, shape or extrude (docs/markers.md)
+#label = "Spawn"
+#position = [0.5, 70, 0.5]
+#detail = "Welcome!"

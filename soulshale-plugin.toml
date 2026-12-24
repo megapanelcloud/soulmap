@@ -1,0 +1,6 @@
+#:schema https://soulshale.org/schemas/soulshale-plugin-1.json
+format = 1
+name = "SoulMap"
+description = "3D web map for Soulshale servers"
+image = "docs/images/icon.png"
+category = "worlds"

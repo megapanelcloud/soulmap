@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json.schemastore.org/web-manifest-combined.json",
+  "name": "SoulMap",
+  "short_name": "SoulMap",
+  "start_url": "..",
+  "display": "standalone",
+  "background_color": "#181818",
+  "theme_color": "#F1AD71",
+  "description": "3D web map for Soulshale servers",
+  "icons": [{
+    "src": "logoCircle512.png",
+    "sizes": "512x512",
+    "type": "image/png"
+  },{
+    "src": "logoCircle64.png",
+    "sizes": "64x64",
+    "type": "image/png"
+  }]
+}
