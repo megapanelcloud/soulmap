@@ -4,6 +4,8 @@ mod faces;
 mod live;
 pub(crate) mod messages;
 pub(crate) mod service;
+mod sight;
+mod surroundings;
 mod world;
 
 use std::sync::Arc;

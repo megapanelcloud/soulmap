@@ -60,15 +60,16 @@ BlueMap project. [What comes from where](NOTICE.md).
 4. Open `http://<your server>:8100`. The port must be open in the firewall. Set
    `web-server.public-url` to the address players use, so `/soulmap link` works for them.
 
-It needs Soulshale `0.1.0-beta.37` for Minecraft 26.4.1 or newer with native plugins turned on (the
+**It needs Soulshale `0.1.0-beta.39`** for Minecraft 26.4.1 or newer with native plugins turned on (the
 default). The package has the library of the systems it was built for, see
 [Development](docs/development.md#building); tested is Linux on x86_64 (glibc 2.28 or newer).
 
 > [!WARNING]
-> **Vanish plugins that hide a player from each viewer separately do not hide them on the map.**
-> Such staff members stay visible to everybody with the link. Soulshale has no way yet for a plugin
-> to ask who can see whom: give your team the permission `soulmap.hidden`, or let them use
-> `/soulmap hide`.
+> **Vanished players are left off the map as long as SoulMap can tell.** A player who is hidden from
+> everybody by default, or from any online player, is not shown. A vanish that hides from single
+> players cannot be noticed while nobody is online from whom the player is hidden: give your team
+> the permission `soulmap.hidden`, or let them use `/soulmap hide`. Details and the setting for
+> "hide players" items: [Vanished players](docs/configuration.md#vanished-players).
 
 ## Everyday use
 

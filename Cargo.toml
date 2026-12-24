@@ -3,7 +3,7 @@
 [package]
 name = "soulmap"
 description = "3D web map for Soulshale servers"
-version = "0.2.2"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.99.0"
 license = "MIT"
@@ -13,8 +13,8 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-soulshale-plugin = { git = "https://github.com/hthoene/soulshale", tag = "v0.1.0-beta.37+mc26.4.1" }
-soulshale-nbt = { git = "https://github.com/hthoene/soulshale", tag = "v0.1.0-beta.37+mc26.4.1" }
+soulshale-plugin = { git = "https://github.com/hthoene/soulshale", tag = "v0.1.0-beta.39+mc26.4.1" }
+soulshale-nbt = { git = "https://github.com/hthoene/soulshale", tag = "v0.1.0-beta.39+mc26.4.1" }
 base64 = "0.22"
 flate2 = "1"
 httparse = "1"

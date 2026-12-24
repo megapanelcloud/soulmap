@@ -1,6 +1,6 @@
 id = "soulmap"
 name = "SoulMap"
-version = "0.2.2"
+version = "0.3.0"
 api = "1.0"
 library = "soulmap"
 threading = "concurrent"
@@ -9,4 +9,5 @@ sleep-safe = true
 uses = ["files", "network"]
 # Loaded first when present, so their placeholders and permissions are there.
 soft-depends = ["soulshale-perms", "soulshale-placeholders"]
-description = "3D web map for Soulshale servers"
+# There is no key for the oldest server release: the description says it.
+description = "3D web map for Soulshale servers (needs Soulshale 0.1.0-beta.39 or newer)"

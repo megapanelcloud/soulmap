@@ -3,6 +3,27 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), versions follow
 [SemVer](https://semver.org).
 
+## 0.3.0
+
+**Needs Soulshale `0.1.0-beta.39` or newer.** Older servers cannot run this version.
+
+### Changed
+
+- With `hide-vanished`, a player hidden from any online player is left off the map, not only one
+  hidden from everybody by default. This also covers the player list and the placeholders. They stay
+  off until a player who could not see them sees them again, or they rejoin.
+- Somebody who has just joined appears on the map one update later.
+- When the server cannot be asked about the players, the map shows none instead of old positions.
+
+### Added
+
+- `players.ignore-player-hiders` (off): does not ask players who see none of the others, such as
+  somebody using a "hide players" item.
+
+### Fixed
+
+- The status could say "idle" while the region files of a world were still being compared.
+
 ## 0.2.2
 
 ### Changed

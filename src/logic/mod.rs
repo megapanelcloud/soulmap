@@ -11,3 +11,4 @@ pub mod permissions;
 pub mod players;
 pub mod render;
 pub mod resources;
+pub mod vanish;

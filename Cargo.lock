@@ -500,7 +500,7 @@ checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 
 [[package]]
 name = "soulmap"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "base64 0.22.1",
  "flate2",
@@ -518,23 +518,23 @@ dependencies = [
 
 [[package]]
 name = "soulshale-abi"
-version = "0.1.0-beta.37"
-source = "git+https://github.com/hthoene/soulshale?tag=v0.1.0-beta.37%2Bmc26.4.1#00a313a416aa18d40f03d2a37bdf4c0bc885a3bd"
+version = "0.1.0-beta.39"
+source = "git+https://github.com/hthoene/soulshale?tag=v0.1.0-beta.39%2Bmc26.4.1#7afe047eb17fe6fc0657e24a7785d0de122b76e0"
 
 [[package]]
 name = "soulshale-keys"
 version = "1.0.0"
-source = "git+https://github.com/hthoene/soulshale?tag=v0.1.0-beta.37%2Bmc26.4.1#00a313a416aa18d40f03d2a37bdf4c0bc885a3bd"
+source = "git+https://github.com/hthoene/soulshale?tag=v0.1.0-beta.39%2Bmc26.4.1#7afe047eb17fe6fc0657e24a7785d0de122b76e0"
 
 [[package]]
 name = "soulshale-nbt"
-version = "0.1.0-beta.37"
-source = "git+https://github.com/hthoene/soulshale?tag=v0.1.0-beta.37%2Bmc26.4.1#00a313a416aa18d40f03d2a37bdf4c0bc885a3bd"
+version = "0.1.0-beta.39"
+source = "git+https://github.com/hthoene/soulshale?tag=v0.1.0-beta.39%2Bmc26.4.1#7afe047eb17fe6fc0657e24a7785d0de122b76e0"
 
 [[package]]
 name = "soulshale-plugin"
-version = "1.0.1"
-source = "git+https://github.com/hthoene/soulshale?tag=v0.1.0-beta.37%2Bmc26.4.1#00a313a416aa18d40f03d2a37bdf4c0bc885a3bd"
+version = "2.0.0"
+source = "git+https://github.com/hthoene/soulshale?tag=v0.1.0-beta.39%2Bmc26.4.1#7afe047eb17fe6fc0657e24a7785d0de122b76e0"
 dependencies = [
  "soulshale-abi",
  "soulshale-keys",

@@ -108,7 +108,8 @@ What the limits do not do:
 | `enabled` | `true` | Shows players on the map |
 | `update-interval-ms` | `1000` | How often positions are sent, at least 250 |
 | `hide-game-modes` | `["spectator"]` | Players in these modes are not shown |
-| `hide-vanished` | `true` | Hides players another plugin made invisible to everybody by default. **A vanish that hides somebody from single viewers only is not detected**, see below |
+| `hide-vanished` | `true` | Hides players another plugin hides, see [Vanished players](#vanished-players) |
+| `ignore-player-hiders` | `false` | Does not ask players who see none of the others, see [Vanished players](#vanished-players) |
 | `hide-invisible` | `true` | Hides players with the invisibility effect |
 | `hide-sneaking` | `false` | Hides sneaking players |
 | `hide-below-sky-light` | `0` | Hides players at places with less sky light (0 to 15), e.g. `1`: who is under ground |
@@ -122,13 +123,37 @@ Players can also hide themselves (`/soulmap hide`), and `soulmap.hidden` hides s
 players in worlds that have no map, such as those in `ignore-worlds`, or in places the
 `render-mask` of the maps leaves out.
 
-> [!WARNING]
-> **Vanish plugins that hide a player from each viewer separately do not hide them on the map.**
-> Such staff members stay visible to everybody who can open the map. Soulshale (up to
-> `0.1.0-beta.38`) has no way for a plugin to ask whether one player can see another. Until it has,
-> give your team `soulmap.hidden`, or let them use `/soulmap hide`.
+#### Vanished players
 
-A vanish plugin is noticed when it hides somebody from everybody by default (`hide-vanished`).
+The map has no viewer of its own: whoever has the link sees it. So with `hide-vanished`, a player
+is **left off the map as soon as they are hidden from anybody**:
+
+- A plugin hides them from everybody by default, or
+- a plugin hides them from at least one online player (`hideEntity`), for example a vanish that
+  still shows them to the staff.
+- They stay off after that player has left, until somebody who could not see them sees them again,
+  or until they rejoin.
+- Somebody who has just joined appears one update later, and nobody is shown while the server
+  cannot be asked.
+
+The player list, `players.json`, `%soulmap_players%` and `%soulmap_visible%` follow the same rule.
+
+> [!WARNING]
+> **A vanish that hides from single players can only be noticed while somebody is online who cannot
+> see the vanished player.** Somebody who vanishes alone, or among staff who all see them, is shown.
+> Give your team `soulmap.hidden`, or let them use `/soulmap hide`, to keep them off for good.
+
+Every plugin that hides players counts, also one that hides them for another reason: whoever it
+hides from somebody is not on the map. One case has a setting of its own: a player who sees **none
+of the others**, typically through a "hide players" item in a lobby, takes all of them off the map
+while they do (when there are at least two others). With `ignore-player-hiders = true` such players
+are not asked.
+
+> [!CAUTION]
+> With `ignore-player-hiders = true`, two or more vanished players are shown if the only players
+> who cannot see them see nobody else at all, for example one visitor on an otherwise empty server.
+
+`hide-vanished = false` shows everybody who is hidden by another plugin.
 
 ### `[markers]`
 

@@ -19,8 +19,10 @@ pub struct Players {
     update_interval_ms: u64,
     /// Hidden game modes, lower case.
     pub hide_game_modes: Vec<String>,
-    /// Hides vanished players.
+    /// Hides players who are hidden from anybody.
     pub hide_vanished: bool,
+    /// Does not ask players who see nobody else.
+    pub ignore_player_hiders: bool,
     /// Hides players with the invisibility effect.
     pub hide_invisible: bool,
     /// Hides sneaking players.

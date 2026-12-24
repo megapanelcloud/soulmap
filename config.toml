@@ -106,9 +106,14 @@ enabled = true
 update-interval-ms = 1000
 # Players in these game modes are not shown: survival, creative, adventure, spectator.
 hide-game-modes = ["spectator"]
-# Hides players another plugin made invisible to everybody by default. A vanish that hides
-# somebody from single viewers only is not detected: give your team soulmap.hidden.
+# Hides players another plugin hides: from everybody by default, or from any online player.
+# While nobody is online from whom they are hidden, that cannot be noticed: give your team
+# soulmap.hidden.
 hide-vanished = true
+# A player who sees none of the others (at least two), for example through a "hide players"
+# item, takes all of them off the map. true: such players are not asked. Risk: if the only one
+# who cannot see two or more vanished players sees nobody else, they are shown.
+ignore-player-hiders = false
 # Hides players with the invisibility effect.
 hide-invisible = true
 # Hides sneaking players.

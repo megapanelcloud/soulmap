@@ -1,7 +1,7 @@
 //! Players and markers on the open maps: a thread that asks the server for positions and tells
 //! the web server.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Sender, channel};
@@ -15,13 +15,16 @@ use soulshale_plugin::{WorldHandle, raw, services};
 use crate::config::{Markers, Players};
 use crate::engine::map::lock;
 use crate::logic::players::{
-    Details, OnlinePlayer, Shows, is_shown, needs_details, plain, to_json, uuid_text,
+    OnlinePlayer, Shows, is_shown, needs_details, plain, to_json, uuid_text,
 };
 use crate::logic::render::mask::Mask;
+use crate::logic::vanish::Vanish;
 use crate::logic::{heads, markers, permissions};
 use crate::map_config::MapConfig;
 use crate::placeholders::PlayerView;
 use crate::plugin::faces::fetch_heads;
+use crate::plugin::sight::unhidden;
+use crate::plugin::surroundings::{ByWorld, Surroundings};
 use crate::web;
 
 /// What the thread needs to know about a map.
@@ -62,9 +65,6 @@ pub struct Setup {
 
 /// A player's UUID as a key (the SDK's type has no hash).
 type Id = u128;
-
-/// What is known about somebody's surroundings, and when it was asked.
-type Asked = HashMap<Id, (Details, Instant)>;
 
 fn same(a: WorldHandle, b: WorldHandle) -> bool {
     (a.index, a.generation) == (b.index, b.generation)
@@ -116,7 +116,8 @@ impl Live {
             hidden: setup.hidden,
             stop: Arc::clone(&stop),
             players: Arc::clone(&players),
-            asked: Arc::default(),
+            vanish: Vanish::default(),
+            surroundings: Surroundings::default(),
             seen: HashMap::new(),
             skins,
         };
@@ -190,7 +191,8 @@ struct Worker {
     hidden: Arc<dyn Fn(&str) -> bool + Send + Sync>,
     stop: Arc<AtomicBool>,
     players: Arc<Mutex<HashMap<Id, PlayerView>>>,
-    asked: Arc<Mutex<Asked>>,
+    vanish: Vanish,
+    surroundings: Surroundings,
     /// The skin each player was last seen with.
     seen: HashMap<Id, String>,
     skins: Sender<(String, String)>,
@@ -214,11 +216,14 @@ impl Worker {
             }
             if self.players_rules.enabled
                 && let Err(error) = self.update()
-                && !warned
             {
+                // Rather an empty map than somebody shown who was hidden meanwhile.
+                self.publish(&[]);
                 // Once: it would come every second.
-                warned = true;
-                soulshale_plugin::warn!("cannot read the players for the map: {error}");
+                if !warned {
+                    warned = true;
+                    soulshale_plugin::warn!("cannot read the players for the map: {error}");
+                }
             }
             std::thread::park_timeout(
                 self.players_rules
@@ -244,10 +249,20 @@ impl Worker {
 
     fn update(&mut self) -> Result<()> {
         let positions = Player::positions()?;
-        let vanished = raw::values(raw::players::hidden_by_default)?;
-        let vanished: HashSet<Id> = vanished.into_iter().map(Uuid::to_u128).collect();
+        let rules = &self.players_rules;
+        let unhidden = if rules.hide_vanished {
+            let everybody = positions.iter().map(|place| place.player);
+            Some(unhidden(
+                &mut self.vanish,
+                everybody,
+                rules.ignore_player_hiders,
+            )?)
+        } else {
+            None
+        };
+        let fresh = rules.interval() * 5 + Duration::from_secs(5);
         let mut online: Vec<(Id, OnlinePlayer)> = Vec::new();
-        let mut by_world: BTreeMap<u32, (WorldHandle, Vec<(Uuid, Vec3)>)> = BTreeMap::new();
+        let mut by_world = ByWorld::new();
         for place in positions {
             let player = Player::new(place.player);
             // Somebody who left in between.
@@ -284,14 +299,14 @@ impl Worker {
                     rotation: [place.yaw, place.pitch],
                     game_mode: info.game_mode,
                     hidden,
-                    vanished: vanished.contains(&id),
-                    details: self.details(id),
+                    vanished: unhidden.as_ref().is_some_and(|u| !u.contains(&id)),
+                    details: self.surroundings.last(id, fresh),
                     uuid,
                 },
             ));
         }
         if needs_details(&self.players_rules) {
-            self.ask(by_world);
+            self.surroundings.ask(by_world);
         }
         self.seen
             .retain(|uuid, _| online.iter().any(|(player, _)| player == uuid));
@@ -348,51 +363,6 @@ impl Worker {
                 let _ = self.skins.send((uuid, url.clone()));
             }
             self.seen.insert(player, url.unwrap_or_default());
-        }
-    }
-
-    /// What was asked last, if that is not too long ago.
-    fn details(&self, player: Id) -> Option<Details> {
-        let asked = lock(&self.asked);
-        let limit = self.players_rules.interval() * 5 + Duration::from_secs(5);
-        asked
-            .get(&player)
-            .filter(|(_, at)| at.elapsed() < limit)
-            .map(|(details, _)| *details)
-    }
-
-    /// Asks the owner of each world about its players; the answers are for the next update.
-    fn ask(&self, worlds: BTreeMap<u32, (WorldHandle, Vec<(Uuid, Vec3)>)>) {
-        lock(&self.asked).retain(|_, (_, at)| at.elapsed() < Duration::from_secs(600));
-        for (world, players) in worlds.into_values() {
-            let asked = Arc::clone(&self.asked);
-            let task = scheduler::run_on(Owner::World(world), 0, move |ctx| {
-                for (player, eye) in players {
-                    let entity = ctx.entity(player);
-                    // Somebody who left or changed worlds in between.
-                    let (Ok(sneaking), Ok(invisible)) = (entity.sneaking(), entity.invisible())
-                    else {
-                        continue;
-                    };
-                    let block = |v: f64| v.floor() as i32;
-                    let place = BlockPos {
-                        x: block(eye.x),
-                        y: block(eye.y),
-                        z: block(eye.z),
-                    };
-                    let light = ctx.world(world).light(place).ok();
-                    let details = Details {
-                        sneaking,
-                        invisible,
-                        sky_light: light.as_ref().map_or(15, |l| l.sky.min(15) as u8),
-                        block_light: light.as_ref().map_or(15, |l| l.block.min(15) as u8),
-                    };
-                    lock(&asked).insert(player.to_u128(), (details, Instant::now()));
-                }
-                Ok(())
-            });
-            // The world is being unloaded.
-            let _ = task;
         }
     }
 }
