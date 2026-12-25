@@ -1,5 +1,5 @@
 //! Worlds that come and go while everything runs: only their maps are added or taken out. The
-//! textures, the web server, the other maps and their viewers stay.
+//! textures, the web address, the other maps and their viewers stay.
 
 use super::start::{handles, identities, spawns_of};
 use super::*;
@@ -42,6 +42,7 @@ impl Core {
             }
             // First of all nothing of it is served any more.
             site.remove_map(&map.id);
+            self.ask_again();
             running.manager.remove(&map.id, PATIENCE);
             live_maps.retain(|live| live.id != map.id);
             soulshale_plugin::info!(
@@ -73,6 +74,8 @@ impl Core {
         let ids: Vec<&str> = maps.iter().map(|map| map.id.as_str()).collect();
         let settings = running.config.web_app.settings_json(&ids);
         site.set_settings(settings.to_string().into_bytes());
+        // For the folders of the maps that came.
+        self.ask_again();
         *lock(&self.view) = None;
     }
 

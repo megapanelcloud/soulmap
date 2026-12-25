@@ -1,5 +1,6 @@
 //! What the server tells: changed blocks.
 
+use soul2web_api::protocol::HOST_API;
 use soulshale_plugin::Concurrent;
 use soulshale_plugin::prelude::*;
 
@@ -13,6 +14,13 @@ fn unpack(chunk: i64) -> Cell {
 
 /// Registers the listeners.
 pub fn register(load: &mut Load<SoulMap, Concurrent>) -> Result<()> {
+    // Soul2Web was loaded, or loaded again.
+    load.on::<event::PluginApiAdded>().handle(|this, _, e| {
+        if e.name() == HOST_API {
+            this.core.soul2web_came();
+        }
+        Ok(())
+    })?;
     load.on::<event::ChunksSaved>().handle(|this, _, e| {
         let chunks: Vec<Cell> = e.chunks().iter().copied().map(unpack).collect();
         this.core.chunks_changed(e.world(), &chunks);

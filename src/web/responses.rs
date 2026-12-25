@@ -1,4 +1,4 @@
-//! Answers made of bytes and files: the web app, tiles and own files.
+//! Answers made of bytes and files: the web app and own files.
 
 use super::*;
 
@@ -46,12 +46,7 @@ pub(super) fn is_known(request: &Request, tag: &str) -> bool {
 }
 
 /// A file with its ETag; `None` when there is none.
-pub(super) fn from_disk(
-    path: &Path,
-    kind: &str,
-    is_gzip: bool,
-    request: &Request,
-) -> Option<Response> {
+fn from_disk(path: &Path, kind: &str, request: &Request) -> Option<Response> {
     let metadata = std::fs::metadata(path)
         .ok()
         .filter(std::fs::Metadata::is_file)?;
@@ -65,50 +60,12 @@ pub(super) fn from_disk(
     let response = if is_known(request, &tag) {
         Response::status(304)
     } else {
-        file_response(path, is_gzip, request)?.with("Content-Type", kind)
+        let file = std::fs::File::open(path).ok()?;
+        let length = file.metadata().ok()?.len();
+        Response::status(200).body(Body::File(file, length))
     };
+    let response = response.with("Content-Type", kind);
     Some(response.with("ETag", tag).with("Cache-Control", "no-cache"))
-}
-
-/// A file as it is sent; `is_gzip`: it is saved gzipped.
-pub(super) fn file_response(path: &Path, is_gzip: bool, request: &Request) -> Option<Response> {
-    let mut response = Response::status(200);
-    if is_gzip {
-        response = response.with("Vary", "Accept-Encoding");
-        if !request.gzip {
-            let bytes = files::gunzip(&std::fs::read(path).ok()?, 1 << 30).ok()?;
-            return Some(response.body(Body::Bytes(bytes)));
-        }
-        response = response.with("Content-Encoding", "gzip");
-    }
-    let file = std::fs::File::open(path).ok()?;
-    let length = file.metadata().ok()?.len();
-    Some(response.body(Body::File(file, length)))
-}
-
-pub(super) fn tile_response(map: &SiteMap, path: &str, request: &Request) -> Response {
-    let parsed = path.split_once('/').and_then(|(level, rest)| {
-        let level: usize = level.parse().ok().filter(|level| *level <= LODS)?;
-        let suffix = if level == 0 { ".prbm" } else { ".png" };
-        Some((level, parse_cell_path(rest.strip_suffix(suffix)?)?))
-    });
-    let Some((level, cell)) = parsed else {
-        return Response::status(404);
-    };
-    let base = map.folder.join("tiles").join(level.to_string());
-    let response = if level == 0 {
-        let path = base.join(cell_path(cell) + ".prbm.gz");
-        from_disk(&path, "application/octet-stream", true, request)
-    } else {
-        from_disk(
-            &base.join(cell_path(cell) + ".png"),
-            "image/png",
-            false,
-            request,
-        )
-    };
-    // No tile: the web app draws nothing there.
-    response.unwrap_or_else(|| Response::status(204).with("Cache-Control", "no-cache"))
 }
 
 pub(super) fn content_type(path: &str) -> &'static str {
@@ -140,7 +97,7 @@ pub(super) fn own_file(folder: &Path, path: &str, request: &Request) -> Option<R
     if !path.split('/').all(is_plain) {
         return None;
     }
-    from_disk(&folder.join(path), content_type(path), false, request)
+    from_disk(&folder.join(path), content_type(path), request)
 }
 
 /// A packed file of the web app for a client that cannot read gzip, unpacked once.
@@ -178,7 +135,7 @@ pub(super) fn embedded(path: &str, request: &Request) -> Option<Response> {
     let response = if is_known(request, &tag) {
         Response::status(304)
     } else {
-        let response = if is_gzip && request.gzip {
+        if is_gzip && request.gzip {
             let response = Response::status(200).with("Content-Encoding", "gzip");
             response
                 .with("Vary", "Accept-Encoding")
@@ -187,8 +144,8 @@ pub(super) fn embedded(path: &str, request: &Request) -> Option<Response> {
             unpacked(index, bytes)
         } else {
             Response::status(200).body(Body::Static(bytes))
-        };
-        response.with("Content-Type", content_type(name))
+        }
     };
+    let response = response.with("Content-Type", content_type(name));
     Some(response.with("ETag", tag).with("Cache-Control", cache))
 }

@@ -124,19 +124,6 @@ pub fn cell_path(cell: Cell) -> String {
     path
 }
 
-/// The cell of a [`cell_path`] (or the same with any slashes).
-pub fn parse_cell_path(path: &str) -> Option<Cell> {
-    let name: String = path.chars().filter(|&c| c != '/').collect();
-    let (x, z) = name.strip_prefix('x')?.split_once('z')?;
-    let number = |text: &str| {
-        let digits = text.strip_prefix('-').unwrap_or(text);
-        (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
-            .then(|| text.parse::<i32>().ok())
-            .flatten()
-    };
-    Some(Cell::new(number(x)?, number(z)?))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -190,31 +177,6 @@ mod tests {
     fn paths_split_after_every_digit() {
         assert_eq!(cell_path(Cell::new(-12, 3)), "x-1/2/z3");
         assert_eq!(cell_path(Cell::new(0, -105)), "x0/z-1/0/5");
-        for cell in [
-            Cell::new(0, 0),
-            Cell::new(-120, 99),
-            Cell::new(i32::MIN, i32::MAX),
-        ] {
-            assert_eq!(parse_cell_path(&cell_path(cell)), Some(cell));
-        }
-    }
-
-    #[test]
-    fn strange_paths_are_no_cells() {
-        for path in [
-            "",
-            "x",
-            "x1",
-            "xz",
-            "x1z",
-            "z1x2",
-            "x+1z2",
-            "x1z2z3",
-            "x99999999999z0",
-            "x--1z0",
-        ] {
-            assert_eq!(parse_cell_path(path), None, "{path}");
-        }
     }
 
     #[test]

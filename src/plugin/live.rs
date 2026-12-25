@@ -204,6 +204,7 @@ impl Worker {
         let mut warned = false;
         while !self.stop.load(Ordering::Acquire) {
             let started = Instant::now();
+            self.web.remind();
             let scope = Arc::clone(&lock(&self.shared));
             if !Arc::ptr_eq(&scope, &self.scope) {
                 self.scope = scope;

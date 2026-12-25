@@ -1,8 +1,7 @@
 //! Reads all files and starts maps, web server and live data.
 
 use super::*;
-use crate::config::WebServer;
-use crate::web::http::Limits;
+use crate::plugin::web::Viewers;
 
 /// Where the faces of players are saved, below the folder of the plugin.
 const HEADS: &str = "data/playerheads";
@@ -118,6 +117,8 @@ impl Core {
         // From here on the old maps make way for the new ones.
         if let Some(old) = self.replace(None) {
             old.shut_down();
+            // Their folders go now; old tiles that show too much are deleted next.
+            self.ask_again();
         }
         self.step("starting the maps");
         let running = self
@@ -156,7 +157,6 @@ impl Core {
         }
 
         let web = self.site(&config, &maps, &assets.resources);
-        let server = start_server(&config.web_server, &web);
         let cores = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
         let host = Arc::new(RenderHost {
             web: Arc::clone(&web),
@@ -171,7 +171,6 @@ impl Core {
             config,
             manager,
             web,
-            server,
             live,
             assets,
             known: Mutex::new(identities(worlds)),
@@ -223,6 +222,7 @@ impl Core {
             &resources.gallery.to_json(),
             self.folder.join("web"),
             self.folder.join(HEADS),
+            Arc::new(Viewers),
         );
         for map in maps {
             let settings = map.settings_json().to_string().into_bytes();
@@ -275,41 +275,4 @@ fn is_fit_to_serve(map: &Map) -> bool {
             false
         }
     }
-}
-
-/// The web server, when it is on; why it does not run otherwise.
-fn start_server(
-    c: &WebServer,
-    web: &Arc<web::Host>,
-) -> Option<std::result::Result<Server, String>> {
-    if !c.enabled {
-        return None;
-    }
-    let limits = Limits {
-        all: c.max_connections,
-        per_address: c.max_connections_per_address,
-        requests: c.max_requests_per_second,
-        requests_per_address: c.max_requests_per_second_per_address,
-    };
-    let start = || Server::start(c.ip, c.port, limits, web.clone());
-    // A reload just gave the port back; the system may need a moment.
-    let mut started = start();
-    for _ in 0..10 {
-        if !matches!(&started, Err(e) if e.kind() == io::ErrorKind::AddrInUse) {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(200));
-        started = start();
-    }
-    let started = started.map_err(|e| format!("cannot use {}:{}: {e}", c.ip, c.port));
-    match &started {
-        Ok(server) => soulshale_plugin::info!(
-            "web server on {}, for players: {}",
-            server.address(),
-            c.url()
-        ),
-        // The maps are still drawn; the port can be changed with a reload.
-        Err(error) => soulshale_plugin::error!("the web server {error}"),
-    }
-    Some(started)
 }

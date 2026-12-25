@@ -35,6 +35,8 @@
   "soulmap.status.web": "Web server: %s, %s connections, %s viewers",
   "soulmap.status.web-off": "Web server: off",
   "soulmap.status.web-failed": "Web server is not running: %s",
+  "soulmap.status.web-needs": "Web server is not running: put Soul2Web %s or newer into plugins/ and restart the server.",
+  "soulmap.status.web-starting": "Web server: opening, try again in a moment",
   "soulmap.status.idle": "%s: up to date, %s tiles drawn since the start",
   "soulmap.status.changes": "%s: %s parts changed and will be drawn",
   "soulmap.status.busy": "%s: %s%% done, %s parts left, about %s",

@@ -1,11 +1,14 @@
 //! What only looks: the link, the maps, the status.
 
 use super::*;
+use crate::config::WebServer;
+use crate::logic::address;
+use crate::plugin::web;
 
 impl SoulMap {
     pub(super) fn link(&self, inv: &Invocation<'_>) -> Answer {
         let running = self.running(inv)?;
-        let url = running.config.web_server.url();
+        let url = self.core.url(&running.config.web_server);
         if !matches!(inv.sender(), Sender::Player(_)) {
             return Ok(message("soulmap.link").opens(&url));
         }
@@ -24,7 +27,7 @@ impl SoulMap {
             Ok(running) => running,
             Err(trouble) => return trouble.send(to).map(|()| 0),
         };
-        let url = running.config.web_server.url();
+        let url = self.core.url(&running.config.web_server);
         let maps = running.manager.maps();
         message("soulmap.maps.title").arg(maps.len()).send(to)?;
         for map in &maps {
@@ -56,17 +59,9 @@ impl SoulMap {
             .arg(busy)
             .arg(threads)
             .send(to)?;
-        match &running.server {
-            Some(Err(error)) => problem("soulmap.status.web-failed").arg(error),
-            Some(Ok(server)) => message("soulmap.status.web")
-                .opens(&running.config.web_server.url())
-                .arg(server.address())
-                .arg(server.connections())
-                .arg(running.web.site().viewers()),
-            None => message("soulmap.status.web-off"),
-        }
-        .line()
-        .send(to)?;
+        self.web_status(&running.config.web_server)
+            .line()
+            .send(to)?;
         for map in &self.core.view().maps {
             let line = if map.frozen {
                 message("soulmap.status.frozen")
@@ -92,6 +87,26 @@ impl SoulMap {
             line.line().send(to)?;
         }
         Ok(1)
+    }
+
+    /// How the web server is, which is Soul2Web's.
+    fn web_status(&self, c: &WebServer) -> Message {
+        if !c.enabled {
+            return message("soulmap.status.web-off");
+        }
+        if web::soul2web().is_err() {
+            let (major, minor) = address::NEEDED;
+            return problem("soulmap.status.web-needs").arg(format!("{major}.{minor}.0"));
+        }
+        match soul2web_api::own_address() {
+            Some(a) if a.open => message("soulmap.status.web")
+                .opens(&self.core.url(c))
+                .arg(a.listen)
+                .arg(a.connections)
+                .arg(soul2web_api::live_connections().unwrap_or(0)),
+            Some(a) => problem("soulmap.status.web-failed").arg(a.problem),
+            None => message("soulmap.status.web-starting"),
+        }
     }
 
     pub(super) fn debug(&self, inv: &Invocation<'_>) -> Result<i32> {

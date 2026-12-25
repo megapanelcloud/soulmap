@@ -1,0 +1,134 @@
+//! The address of the map as Soul2Web takes and tells it, and which Soul2Web is needed.
+
+use std::net::SocketAddr;
+
+/// Soul2Web's version the web map needs at least.
+pub const NEEDED: (u32, u32) = (0, 2);
+
+/// Whether a version such as `0.2.0` is new enough.
+pub fn is_new_enough(version: &str) -> bool {
+    let mut parts = version.split(['.', '-', '+']).map(str::parse::<u32>);
+    match (parts.next(), parts.next()) {
+        (Some(Ok(major)), Some(Ok(minor))) => (major, minor) >= NEEDED,
+        _ => false,
+    }
+}
+
+/// Whether Soul2Web opens an address with this public URL. It takes a host, a port and a plain
+/// path only; SoulMap also took others.
+pub fn is_plain(url: &str) -> bool {
+    let rest = url
+        .strip_prefix("http://")
+        .or_else(|| url.strip_prefix("https://"));
+    let Some(rest) = rest else {
+        return false;
+    };
+    let (host, path) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
+    let host_ok = |c: char| c.is_ascii_alphanumeric() || "-._:[]".contains(c);
+    let path_ok = |c: char| c.is_ascii_alphanumeric() || "-._~/".contains(c);
+    !host.is_empty() && host.chars().all(host_ok) && path.chars().all(path_ok)
+}
+
+/// What the config says about the address.
+#[derive(Clone, Debug)]
+pub struct Configured {
+    pub listen: SocketAddr,
+    /// `public-url`; may be empty.
+    pub public_url: String,
+    /// The address players are given.
+    pub url: String,
+}
+
+/// The address players are given: the config's, unless the server's owner moved the address in
+/// Soul2Web's config. `listen` and `url`: what Soul2Web says.
+pub fn link_base(configured: &Configured, listen: &str, url: &str) -> String {
+    let port = configured.listen.port();
+    // What Soul2Web makes up without a public URL.
+    let made_up =
+        url == format!("http://localhost:{port}") || url == format!("http://{}", configured.listen);
+    let unchanged = (made_up && listen == configured.listen.to_string())
+        || url.eq_ignore_ascii_case(&configured.url)
+        // Never given to Soul2Web.
+        || (!configured.public_url.is_empty() && !is_plain(&configured.public_url));
+    if unchanged || url.is_empty() {
+        configured.url.clone()
+    } else {
+        url.to_owned()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn older_versions_are_not_enough() {
+        for new in ["0.2.0", "0.3.1", "1.0.0", "0.2.0-beta.1"] {
+            assert!(is_new_enough(new), "{new}");
+        }
+        for old in ["0.1.1", "0.1", "", "x"] {
+            assert!(!is_new_enough(old), "{old}");
+        }
+    }
+
+    #[test]
+    fn only_plain_urls_are_handed_over() {
+        for url in [
+            "http://localhost:8100",
+            "https://example.org/map",
+            "http://[::1]:80/a~b",
+        ] {
+            assert!(is_plain(url), "{url}");
+        }
+        for url in [
+            "",
+            "example.org",
+            "https://",
+            "https://u@example.org",
+            "https://example.org/a?b",
+            "https://example.org/my%20map",
+        ] {
+            assert!(!is_plain(url), "{url}");
+        }
+    }
+
+    fn configured(ip: &str, public_url: &str, url: &str) -> Configured {
+        Configured {
+            listen: format!("{ip}:8100").parse().unwrap(),
+            public_url: public_url.to_owned(),
+            url: url.to_owned(),
+        }
+    }
+
+    #[test]
+    fn links_stay_as_configured() {
+        let usual = configured("0.0.0.0", "", "http://localhost:8100");
+        let base = link_base(&usual, "0.0.0.0:8100", "http://localhost:8100");
+        assert_eq!(base, "http://localhost:8100");
+        // Soul2Web names a bound address, SoulMap did not.
+        let bound = configured("192.168.1.5", "", "http://localhost:8100");
+        let base = link_base(&bound, "192.168.1.5:8100", "http://192.168.1.5:8100");
+        assert_eq!(base, "http://localhost:8100");
+        let named = configured(
+            "0.0.0.0",
+            "https://Map.Example.org",
+            "https://Map.Example.org",
+        );
+        let base = link_base(&named, "0.0.0.0:8100", "https://map.example.org");
+        assert_eq!(base, "https://Map.Example.org");
+        let odd = "https://example.org/my%20map";
+        let odd = configured("0.0.0.0", odd, odd);
+        let base = link_base(&odd, "0.0.0.0:8100", "http://localhost:8100");
+        assert_eq!(base, "https://example.org/my%20map");
+    }
+
+    #[test]
+    fn links_follow_an_address_the_owner_moved() {
+        let usual = configured("0.0.0.0", "", "http://localhost:8100");
+        let moved = link_base(&usual, "0.0.0.0:9000", "http://localhost:9000");
+        assert_eq!(moved, "http://localhost:9000");
+        let named = link_base(&usual, "0.0.0.0:8100", "https://map.example.org");
+        assert_eq!(named, "https://map.example.org");
+        assert_eq!(link_base(&usual, "", ""), "http://localhost:8100");
+    }
+}

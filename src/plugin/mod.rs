@@ -6,6 +6,7 @@ pub(crate) mod messages;
 pub(crate) mod service;
 mod sight;
 mod surroundings;
+pub(crate) mod web;
 mod world;
 
 use std::sync::Arc;
@@ -36,6 +37,7 @@ impl ConcurrentPlugin for SoulMap {
         }
         commands::register(load)?;
         events::register(load)?;
+        web::register(load)?;
 
         let core = Arc::new(Core::new(soulshale_plugin::data_dir()?));
         let asked = Arc::downgrade(&core);

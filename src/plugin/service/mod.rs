@@ -3,11 +3,13 @@
 //! of it blocks the server.
 
 mod inputs;
+mod online;
 mod start;
 mod view;
 mod worlds;
 
 use inputs::{Loaded, at, load_resources, read_maps};
+use online::Seen;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io;
@@ -23,7 +25,7 @@ use soulshale_plugin::prelude::*;
 use soulshale_plugin::{Sender, server};
 
 use crate::assets::EXTENSIONS;
-use crate::config::{self, Config};
+use crate::config::{self, Config, WebServer};
 use crate::download;
 use crate::engine::manager::{Activity, Host, Manager};
 use crate::engine::map::{Map, Source, TileUpdate, lock};
@@ -40,7 +42,6 @@ use crate::plugin::messages::{Message, message, problem};
 use crate::plugin::world::{Facts, ServerWorld, loaded};
 use crate::storage::files;
 use crate::storage::saved::Keeper;
-use crate::web::http::Server;
 use crate::web::{self, Site};
 
 /// How long running tiles may take when the server stops or reloads.
@@ -49,6 +50,8 @@ const PATIENCE: Duration = Duration::from_secs(5);
 const VIEW_AGE: Duration = Duration::from_millis(250);
 /// How often the loaded worlds are looked at.
 const LOOK: Duration = Duration::from_secs(2);
+/// How often Soul2Web is asked about the address and the viewers.
+const LOOK_AT_WEB: Duration = Duration::from_millis(500);
 
 /// What the plugin is doing as a whole.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -72,8 +75,6 @@ pub struct Running {
     pub manager: Manager,
     /// What the web server serves.
     pub web: Arc<web::Host>,
-    /// The web server; why it does not run; `None` when it is off.
-    pub server: Option<Result<Server, String>>,
     /// Players and markers.
     pub live: Live,
     /// Models and textures; maps of worlds that load later use them too.
@@ -83,8 +84,7 @@ pub struct Running {
 }
 
 impl Running {
-    /// Ends the live data and the render threads, saves, and closes the viewers' streams: the
-    /// threads that serve them would hold the site and go on for ever.
+    /// Ends the live data and the render threads, saves, and closes the viewers' streams.
     fn shut_down(&self) {
         self.live.stop();
         self.manager.stop(PATIENCE);
@@ -96,6 +96,8 @@ impl Running {
 enum Task {
     /// Starts, or starts again with the files as they are now, and tells somebody.
     Reload(Option<Sender>),
+    /// Soul2Web was loaded.
+    Soul2Web,
     Stop,
 }
 
@@ -109,6 +111,9 @@ pub struct Core {
     tasks: Mutex<Option<Channel<Task>>>,
     thread: Mutex<Option<JoinHandle<()>>>,
     view: Mutex<Option<(Instant, Arc<View>)>>,
+    /// What Soul2Web is to follow.
+    served: Mutex<Option<WebServer>>,
+    seen: Mutex<Seen>,
     /// Set by [`Core::stop`]: a start that is under way must not leave anything running.
     stopping: AtomicBool,
 }
@@ -130,6 +135,8 @@ impl Core {
             tasks: Mutex::new(None),
             thread: Mutex::new(None),
             view: Mutex::new(None),
+            served: Mutex::new(None),
+            seen: Mutex::default(),
             stopping: AtomicBool::new(false),
         }
     }
@@ -190,10 +197,14 @@ impl Core {
         let mut awake = false;
         let mut looked = Instant::now();
         loop {
-            match tasks.recv_timeout(LOOK) {
+            match tasks.recv_timeout(LOOK_AT_WEB) {
                 Ok(Task::Reload(sender)) => self.reload_now(sender),
+                Ok(Task::Soul2Web) => self.tell_soul2web(),
                 Ok(Task::Stop) | Err(RecvTimeoutError::Disconnected) => return,
                 Err(RecvTimeoutError::Timeout) => {}
+            }
+            if !self.stopping.load(Ordering::SeqCst) {
+                self.look_at_web();
             }
             if looked.elapsed() >= LOOK {
                 looked = Instant::now();
@@ -228,10 +239,8 @@ impl Core {
             Ok(maps) => {
                 self.set_phase(Phase::Running);
                 tell(message("soulmap.reloaded").arg(maps));
-                if let Some(running) = self.running()
-                    && let Some(Err(error)) = &running.server
-                {
-                    tell(problem("soulmap.status.web-failed").arg(error));
+                if let Some(offline) = self.check_web() {
+                    tell(offline);
                 }
             }
             Err(Phase::Failed(error)) if was_running && self.running().is_some() => {
@@ -247,6 +256,7 @@ impl Core {
                     _ => soulshale_plugin::warn!("{}", problem("soulmap.consent").plain()),
                 }
                 self.set_phase(phase);
+                self.serve(None);
                 if let (Some(Sender::Player(_)), Some(problem)) = (sender, self.trouble(true)) {
                     tell(problem);
                 }
@@ -274,9 +284,11 @@ impl Core {
             running.shut_down();
             return;
         }
+        let served = running.config.web_server.clone();
         *place = Some(running);
         drop(place);
         *lock(&self.view) = None;
+        self.serve(Some(served));
     }
 
     fn replace(&self, running: Option<Arc<Running>>) -> Option<Arc<Running>> {

@@ -202,6 +202,10 @@ impl Config {
 
 impl WebServer {
     /// The address of the web app, without a slash at the end.
+    pub fn public_url(&self) -> &str {
+        self.public_url.trim_end_matches('/')
+    }
+
     pub fn url(&self) -> String {
         if self.public_url.is_empty() {
             format!("http://localhost:{}", self.port)

@@ -35,7 +35,7 @@ impl Core {
             })
         });
         View {
-            url: running.config.web_server.url(),
+            url: self.url(&running.config.web_server),
             status: match running.manager.activity().0 {
                 Activity::Paused | Activity::Crowded => "paused",
                 Activity::Rendering => "rendering",
@@ -43,7 +43,7 @@ impl Core {
             },
             maps: maps.collect(),
             players,
-            viewers: running.web.site().viewers(),
+            viewers: self.viewers() as usize,
         }
     }
 
@@ -53,7 +53,7 @@ impl Core {
             let phase = self.phase.read().unwrap_or_else(PoisonError::into_inner);
             return matches!(&*phase, Phase::Starting(_));
         };
-        (matches!(running.server, Some(Ok(_))) && running.config.web_server.keep_server_awake)
+        (self.is_online() && running.config.web_server.keep_server_awake)
             || running.manager.activity().0 == Activity::Rendering
     }
 }
