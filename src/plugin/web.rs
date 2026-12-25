@@ -43,7 +43,9 @@ impl Audience for Viewers {
 pub fn soul2web() -> std::result::Result<(), Option<String>> {
     match soul2web_api::version() {
         Some(version) if address::is_new_enough(&version) => Ok(()),
-        other => Err(other),
+        Some(version) => Err(Some(version)),
+        // Soul2Web 0.1 answers but does not tell its version.
+        None => Err(soul2web_api::server_url().map(|_| "0.1".to_owned())),
     }
 }
 
