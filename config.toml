@@ -10,12 +10,12 @@ config-version = 1
 # Minecraft version) from Mojang for you, under the Minecraft EULA:
 # https://www.minecraft.net/eula
 #
-# THIS ALSO PUTS THE MAP ONLINE: with the defaults below the web server listens on every
+# THIS ALSO PUTS THE MAP ONLINE: with the defaults below it listens on every
 # address of the machine (0.0.0.0:8100), without a login, and shows anyone who can reach the
 # port all mapped worlds and the players online, live. See [web-server] to change that first.
 #
 # This setting only controls the download. Without it, and without a client downloaded before,
-# nothing is drawn and the web server does not start. Once the client is in data/, the map is
+# nothing is drawn and the map is not served. Once the client is in data/, the map is
 # drawn and served even with false: to take it offline, set web-server.enabled = false.
 accept-download = false
 
@@ -43,6 +43,7 @@ full-update-minutes = 1440
 # Example: ["minecraft:the_nether"]
 ignore-worlds = []
 
+# Soul2Web (the plugin, 0.2.0 or newer) serves the map on this address.
 [web-server]
 # Off: the maps are drawn, but nobody can open them. It stays on behind a reverse proxy
 # (docs/reverse-proxy.md).

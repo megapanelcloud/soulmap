@@ -29,7 +29,7 @@ cargo fmt --check
 
 The tests need no server and no download: the world, the resource packs and the clock are small
 stand-ins (`engine::map::MemoryWorld`, `Pack::embedded`). They cover the formats down to the byte, the
-renderer face by face, the queue with real threads, and the web server over real sockets. Tests also
+renderer face by face, the queue with real threads, and everything the map's address answers. Tests also
 read the documentation: a command, permission, placeholder or setting that is missing in `docs/`
 fails.
 
@@ -55,7 +55,8 @@ events, commands ──> plugin ──> manager ──> map ──> render ─�
 | `logic/` (the rest) | Markers, players, permissions, positions of tiles |
 | `download.rs` | Downloads the client from Mojang and checks its SHA-1 |
 | `storage/` | Atomic writes, which tile was drawn from what, what admins and players set |
-| `web/` | A small HTTP server with limits, ETags, gzip and live events (server-sent events) |
+| `web/` | What the map's address answers: the web app, settings, players and markers, and which folders Soul2Web sends by itself |
+| `plugin/web.rs` | The connection to [Soul2Web](https://github.com/megapanelcloud/soul2web), which listens, limits requests and holds the live connections |
 | `config.rs`, `map_config.rs`, `placeholders.rs` | Settings and the values of the placeholders |
 
 Things worth knowing:

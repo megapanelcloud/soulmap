@@ -18,7 +18,8 @@ public-url = "https://map.example.org"
 A proxy on another machine with a public address, or a CDN, brings all viewers from a few
 addresses: set `max-connections-per-address = 0` and `max-requests-per-second-per-address = 0`
 then. Behind a proxy all viewers share `max-requests-per-second`
-([request limits](configuration.md#request-limits)).
+([request limits](configuration.md#request-limits)), unless the proxy is listed in
+`trusted-proxies` of Soul2Web's `config.toml`: then each visitor is counted for themselves.
 
 ## Caddy
 
@@ -81,7 +82,7 @@ In Caddy: `basic_auth { name <hash of caddy hash-password> }`.
 
 ## Good to know
 
-- Each open map holds one connection for its live events. SoulMap sends something every 20
+- Each open map holds one connection for its live events. Something is sent every 15
   seconds, so proxies do not close it. Behind HTTP/1.1 a browser opens at most six connections to
   one address; HTTP/2 at the proxy removes that limit.
 - Tiles are saved compressed and sent with `Content-Encoding: gzip`; the proxy need not compress

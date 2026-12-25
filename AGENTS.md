@@ -23,8 +23,9 @@ and [docs/development.md](docs/development.md).
 - **Release your own locks before calling into the server.**
 - **No panics on input.** Check lengths and ranges of everything from players, files, resource
   packs, chunks and HTTP requests.
-- **The web server is on the open internet.** Every new answer needs a bound on memory and time,
-  no path may leave its folder, and nothing about hidden players or worlds without a map may get
+- **The map is on the open internet.** Soul2Web serves it; HTTP, limits and connections are its
+  job. Every new answer needs a bound on memory and time, no path may leave its folder, a folder
+  given to Soul2Web holds only what anybody may read, and nothing about hidden players or worlds without a map may get
   out. Text from players and other plugins is escaped before it becomes HTML.
 - **Hot paths stay cheap.** Placeholders answer from data that is ready.
 - **Texts** go to `lang/en_us.json` and `lang/de.json`; a test compares both with the code.
@@ -63,7 +64,7 @@ and [docs/development.md](docs/development.md).
 | `src/engine/` | What is drawn when, on own threads, and the maps' tiles |
 | `src/plugin/`, `src/commands/`, `src/events/` | The connection to the game: the only users of the SDK's server calls |
 | `src/storage/` | Saving and loading files |
-| `src/web/` | The web server and what it answers |
+| `src/web/` | What the map's address answers |
 | `src/placeholders.rs` | The values of `%soulmap_…%` |
 
 A new feature gets its own file. `unsafe` only in `src/plugin/world.rs`, where the SDK's strings

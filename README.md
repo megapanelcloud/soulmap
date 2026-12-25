@@ -27,7 +27,9 @@ BlueMap project. [What comes from where](NOTICE.md).
 - **Permissions and placeholders.** [Nodes](docs/permissions.md) for every command, hiding from the
   map, and 24 [placeholders](docs/placeholders.md) for scoreboards, tab lists and the like. Markers
   and names on the map can show other plugins' placeholders.
-- **One file.** Web app and web server are inside; no Java, no database.
+- **One web server for your plugins.** The web app is inside and
+  [Soul2Web](https://github.com/megapanelcloud/soul2web) serves it on the map's own port; no Java,
+  no database.
 
 | Up close | From far away |
 |---|---|
@@ -36,8 +38,9 @@ BlueMap project. [What comes from where](NOTICE.md).
 ## Installation
 
 1. Download `soulmap-<version>.soul` from the
-   [releases page](https://github.com/megapanelcloud/soulmap/releases), put it into the server's
-   `plugins/` folder and restart the server.
+   [releases page](https://github.com/megapanelcloud/soulmap/releases) and `soul2web-<version>.soul`
+   (0.2.0 or newer) from [Soul2Web's](https://github.com/megapanelcloud/soul2web/releases), put both
+   into the server's `plugins/` folder and restart the server.
 2. SoulMap draws with the models and textures of the Minecraft client, which only Mojang may
    distribute. Open `plugins/soulmap/config.toml`, read the note, and if you agree with the
    [Minecraft EULA](https://www.minecraft.net/eula) set
@@ -47,7 +50,7 @@ BlueMap project. [What comes from where](NOTICE.md).
    ```
 
    > [!IMPORTANT]
-   > **This also puts the map online.** With the default settings the web server listens on every
+   > **This also puts the map online.** With the default settings it listens on every
    > address of the machine (`0.0.0.0:8100`), without a login, and shows anyone who can reach the
    > port all mapped worlds and the players online, live. To change that, set `[web-server]` first:
    > see [who can see the map](docs/configuration.md#who-can-see-the-map).
@@ -61,7 +64,8 @@ BlueMap project. [What comes from where](NOTICE.md).
    `web-server.public-url` to the address players use, so `/soulmap link` works for them.
 
 **It needs Soulshale `0.1.0-beta.39`** for Minecraft 26.4.1 or newer with native plugins turned on (the
-default). The package has the library of the systems it was built for, see
+default) and **Soul2Web 0.2.0** or newer. Without Soul2Web the maps are drawn, but nobody can open
+them; the console says what is missing. The package has the library of the systems it was built for, see
 [Development](docs/development.md#building); tested is Linux on x86_64 (glibc 2.28 or newer).
 
 > [!WARNING]
@@ -70,6 +74,17 @@ default). The package has the library of the systems it was built for, see
 > players cannot be noticed while nobody is online from whom the player is hidden: give your team
 > the permission `soulmap.hidden`, or let them use `/soulmap hide`. Details and the setting for
 > "hide players" items: [Vanished players](docs/configuration.md#vanished-players).
+
+## Updating from 0.3.0
+
+1. Put `soul2web-<version>.soul` (0.2.0 or newer) from
+   [Soul2Web's releases](https://github.com/megapanelcloud/soul2web/releases) into `plugins/`.
+2. Replace the old `soulmap-<version>.soul` with the new one.
+3. Restart the server.
+
+Nothing else has to change: `config.toml`, the maps, the drawn tiles, the port and the links stay.
+Soul2Web also has a web interface of its own for the server's owner, by default only reachable from
+the server itself; see its documentation.
 
 ## Everyday use
 

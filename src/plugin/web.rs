@@ -28,7 +28,10 @@ impl Audience for Viewers {
     }
 
     fn keep(&self, channel: &str, event: &str, data: &str) {
-        let _ = Live::channel(channel).retain_event(event, data);
+        // Too much to keep (several MiB of markers): those who watch get it all the same.
+        if Live::channel(channel).retain_event(event, data).is_err() {
+            self.tell(channel, event, data);
+        }
     }
 
     fn dismiss(&self, channel: &str) {

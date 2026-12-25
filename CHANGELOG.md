@@ -3,6 +3,21 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), versions follow
 [SemVer](https://semver.org).
 
+## 0.4.0
+
+**Needs [Soul2Web](https://github.com/megapanelcloud/soul2web) `0.2.0` or newer.** Put it into
+`plugins/` with this version; see [updating](README.md#updating-from-030).
+
+### Changed
+
+- The map is served by Soul2Web, the one web server for all plugins, instead of a web server inside
+  SoulMap. Address, port, links, settings, live data and request limits stay as they are.
+- Soul2Web keeps a quarter of `max-connections` free of live updates, so that open maps cannot lock
+  everybody else out.
+- The server's owner can move or close the map's address in Soul2Web's config.
+- Without Soul2Web the maps are drawn but not served, and the console and `/soulmap status` say what
+  to install.
+
 ## 0.3.0
 
 **Needs Soulshale `0.1.0-beta.39` or newer.** Older servers cannot run this version.

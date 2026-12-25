@@ -15,7 +15,7 @@ After a change run `/soulmap reload`. It checks all files first: with a mistake 
 name) nothing changes, the maps stay online, and the message names file, line and reason.
 
 A world that is loaded or unloaded while the server runs needs no reload: within some seconds its
-map is added or taken out. The other maps, the web server and open pages stay as they are; a page
+map is added or taken out. The other maps, the web address and open pages stay as they are; a page
 that is open lists a new map after it is loaded again. Should a file in `maps/` have a mistake at
 that moment, no map is added until it is fixed and reloaded.
 
@@ -44,13 +44,19 @@ that moment, no map is added until it is fixed and reloaded.
 
 ### `[web-server]`
 
+[Soul2Web](https://github.com/megapanelcloud/soul2web) (0.2.0 or newer) serves the map on the port
+set here; SoulMap opens none of its own. Without it the maps are drawn, but nobody can open them,
+and the console says what to install. The server's owner can also move or close the address in
+Soul2Web's `config.toml` (`[address.soulmap]`); `/soulmap link` and `%soulmap_url%` follow.
+The admins of Soul2Web can open the map in its web interface as well.
+
 | Setting | Default | Meaning |
 |---|---|---|
 | `enabled` | `true` | Without it the maps are drawn, but nobody can open them |
 | `ip` | `"0.0.0.0"` | Where it listens. `"127.0.0.1"` behind a [reverse proxy](reverse-proxy.md) |
 | `port` | `8100` | Its port (TCP) |
 | `public-url` | `""` | The address for players, in `/soulmap link` and `%soulmap_url%`. Empty: `http://localhost:<port>` |
-| `max-connections` | `512` | Open connections; an open map needs up to about seven |
+| `max-connections` | `512` | Open connections, at most 10000; an open map needs up to about seven. A quarter of them stays free of live updates |
 | `max-connections-per-address` | `64` | Of them by one address of the internet, so that nobody can take all. This machine and local networks are not limited, also visitors a host passes on through a gateway with a local address. `0`: no limit, for a proxy or CDN elsewhere |
 | `max-requests-per-second` | `2000` | Requests per second that are answered, of everybody together; more get `429 Too Many Requests`. `0`: no limit |
 | `max-requests-per-second-per-address` | `500` | The same for one address of the internet. This machine and local networks are not limited by it. `0`: no limit |
@@ -58,14 +64,14 @@ that moment, no map is added until it is fixed and reloaded.
 
 #### Who can see the map
 
-**With the defaults the map is public.** The web server listens on every address of the machine
+**With the defaults the map is public.** It listens on every address of the machine
 (`0.0.0.0:8100`) and has no login: anyone who can reach the port sees all mapped worlds and the
 players online, live. To limit that, set `ip = "127.0.0.1"` and put a
 [reverse proxy](reverse-proxy.md) with a password in front, close the port in the firewall, or set
 `enabled = false`. `ignore-worlds`, `render-mask` and `[players]` limit what is shown.
 
 `accept-download` only controls the download of the client. Without it, and without a client
-downloaded before, nothing is drawn and the web server does not start. Once the client is in
+downloaded before, nothing is drawn and the map is not served. Once the client is in
 `data/`, SoulMap draws and serves the map also with `accept-download = false`.
 
 #### Request limits

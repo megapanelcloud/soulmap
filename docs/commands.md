@@ -19,7 +19,7 @@ of its file in `maps/`; the tab key completes it.
 | `/soulmap stop` | Stops all drawing, also over restarts; the web app stays online | `soulmap.admin.render` |
 | `/soulmap start` | Continues drawing | `soulmap.admin.render` |
 | `/soulmap purge <map>` | Deletes the tiles of a map and draws it again. The map's file stays | `soulmap.admin.purge` |
-| `/soulmap reload` | Reads `config.toml`, `maps/` and `packs/` again and restarts web server and render threads. With a mistake in a file everything goes on as before, and the answer names the mistake | `soulmap.admin.reload` |
+| `/soulmap reload` | Reads `config.toml`, `maps/` and `packs/` again, restarts the render threads and tells Soul2Web the new web settings. With a mistake in a file everything goes on as before, and the answer names the mistake | `soulmap.admin.reload` |
 | `/soulmap debug` | The tile you stand on, with its file and size | `soulmap.admin.debug` |
 
 The console may use all of them except those that need a position (`here`, `debug`) or a player
