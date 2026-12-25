@@ -15,8 +15,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), versions foll
 - Soul2Web keeps a quarter of `max-connections` free of live updates, so that open maps cannot lock
   everybody else out.
 - The server's owner can move or close the map's address in Soul2Web's config.
-- Without Soul2Web the maps are drawn but not served, and the console and `/soulmap status` say what
-  to install.
+- Without Soul2Web the maps are drawn but not served. The console, `/soulmap status`,
+  `/soulmap link` and `/soulmap maps` say what to install.
 
 ## 0.3.0
 

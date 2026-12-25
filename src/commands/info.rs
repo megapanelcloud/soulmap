@@ -8,6 +8,9 @@ use crate::plugin::web;
 impl SoulMap {
     pub(super) fn link(&self, inv: &Invocation<'_>) -> Answer {
         let running = self.running(inv)?;
+        if let Some(unserved) = unserved(&running.config.web_server) {
+            return Ok(unserved);
+        }
         let url = self.core.url(&running.config.web_server);
         if !matches!(inv.sender(), Sender::Player(_)) {
             return Ok(message("soulmap.link").opens(&url));
@@ -29,13 +32,20 @@ impl SoulMap {
         };
         let url = self.core.url(&running.config.web_server);
         let maps = running.manager.maps();
+        let unserved = unserved(&running.config.web_server);
         message("soulmap.maps.title").arg(maps.len()).send(to)?;
         for map in &maps {
             let entry = message("soulmap.maps.entry")
                 .line()
                 .arg(&map.config.name)
                 .arg(&map.id);
-            entry.opens(&format!("{url}/#{}", map.id)).send(to)?;
+            match unserved {
+                None => entry.opens(&format!("{url}/#{}", map.id)).send(to)?,
+                Some(_) => entry.send(to)?,
+            }
+        }
+        if let Some(unserved) = unserved {
+            unserved.line().send(to)?;
         }
         Ok(maps.len() as i32)
     }
@@ -94,9 +104,8 @@ impl SoulMap {
         if !c.enabled {
             return message("soulmap.status.web-off");
         }
-        if web::soul2web().is_err() {
-            let (major, minor) = address::NEEDED;
-            return problem("soulmap.status.web-needs").arg(format!("{major}.{minor}.0"));
+        if let Some(unserved) = unserved(c) {
+            return unserved;
         }
         match soul2web_api::own_address() {
             Some(a) if a.open => message("soulmap.status.web")
@@ -149,4 +158,13 @@ impl SoulMap {
         })?;
         Ok(1)
     }
+}
+
+/// Without Soul2Web a link would lead nowhere: what to install instead.
+fn unserved(c: &WebServer) -> Option<Message> {
+    if !c.enabled || web::soul2web().is_ok() {
+        return None;
+    }
+    let (major, minor) = address::NEEDED;
+    Some(problem("soulmap.status.web-needs").arg(format!("{major}.{minor}.0")))
 }
