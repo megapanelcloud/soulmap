@@ -2,9 +2,10 @@
 //! who watch.
 
 use std::net::SocketAddr;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use soul2web_api::prelude::*;
-use soulshale_plugin::{Concurrent, Load, Result};
+use soulshale_plugin::{Concurrent, ErrorCode, Load, Result};
 
 use crate::config::WebServer;
 use crate::logic::address::{self, Configured};
@@ -15,10 +16,17 @@ use crate::web::{self, Audience, Body, accepts_gzip};
 /// Viewers with live events, over all maps.
 const MAX_VIEWERS: u32 = 4096;
 
+/// Sent in place of players or markers that do not fit into a live event: the web app then
+/// loads them over HTTP.
+const RELOAD: &str = r#"{"reload":true}"#;
+
 /// The viewers of the maps, on Soul2Web's live connections. Without Soul2Web there are none,
 /// and sending to them fails without a word.
-#[derive(Debug)]
-pub struct Viewers;
+#[derive(Debug, Default)]
+pub struct Viewers {
+    /// A live event that did not fit has been logged.
+    told: AtomicBool,
+}
 
 impl Audience for Viewers {
     fn tell(&self, channel: &str, event: &str, data: &str) {
@@ -26,9 +34,24 @@ impl Audience for Viewers {
     }
 
     fn keep(&self, channel: &str, event: &str, data: &str) {
-        // Too much to keep (several MiB of markers): those who watch get it all the same.
-        if Live::channel(channel).retain_event(event, data).is_err() {
-            self.tell(channel, event, data);
+        let live = Live::channel(channel);
+        let Err(error) = live.retain_event(event, data) else {
+            return;
+        };
+        if matches!(error.code(), ErrorCode::NotFound | ErrorCode::Disabled) {
+            return;
+        }
+        // A call between plugins takes 1 MiB, and Soul2Web keeps only so much. Nothing older may
+        // stay behind for newcomers: an old player list could show somebody who hides since.
+        if live.retain_event(event, RELOAD).is_err() {
+            let _ = live.close();
+        }
+        if !self.told.swap(true, Ordering::Relaxed) {
+            soulshale_plugin::warn!(
+                "the {event} data of {channel} ({} KiB) does not fit into a live update: open \
+                 pages load it over HTTP instead ({error})",
+                data.len() / 1024
+            );
         }
     }
 

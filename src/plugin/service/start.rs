@@ -222,7 +222,7 @@ impl Core {
             &resources.gallery.to_json(),
             self.folder.join("web"),
             self.folder.join(HEADS),
-            Arc::new(Viewers),
+            Arc::new(Viewers::default()),
         );
         for map in maps {
             let settings = map.settings_json().to_string().into_bytes();

@@ -443,12 +443,54 @@ export class BlueMapApp {
         });
 
         this.mapEventSource.addEventListener("player", ({ data }) => {
-            this.playerMarkerManager.updateFromData(JSON.parse(data));
+            this.applyLiveData(this.playerMarkerManager, JSON.parse(data), 1000);
         });
 
         this.mapEventSource.addEventListener("marker", ({ data }) => {
-            this.markerFileManager.updateFromData(JSON.parse(data));
+            this.applyLiveData(this.markerFileManager, JSON.parse(data), 5000);
         });
+    }
+
+    /**
+     * @param manager {MarkerManager}
+     * @param data {Object} - the list, or {reload: true} when it is too large for a live event
+     * @param spreadMillis {number} - so that not all viewers load it at the same moment
+     */
+    applyLiveData(manager, data, spreadMillis) {
+        if (data.reload === true) {
+            this.reloadLiveData(manager, spreadMillis);
+            return;
+        }
+        // Newer than whatever is still being loaded.
+        clearTimeout(manager.reloadTimer);
+        manager.reloadTimer = null;
+        manager.applied = manager.loads = (manager.loads || 0) + 1;
+        manager.updateFromData(data);
+    }
+
+    reloadLiveData(manager, spreadMillis) {
+        // The one that waits already loads the newest.
+        if (manager.reloadTimer) return;
+        manager.reloadTimer = setTimeout(() => {
+            manager.reloadTimer = null;
+            const load = manager.loads = (manager.loads || 0) + 1;
+            // Another map has its own managers.
+            const outdated = () => load < (manager.applied || 0)
+                || (manager !== this.playerMarkerManager && manager !== this.markerFileManager);
+            if (outdated()) return;
+            manager.loadMarkerFile()
+                .then(data => {
+                    if (outdated()) return;
+                    manager.applied = load;
+                    manager.updateFromData(data);
+                })
+                .catch(() => {
+                    if (outdated()) return;
+                    // Rather nothing than a list that no longer holds.
+                    manager.clear();
+                    this.reloadLiveData(manager, spreadMillis);
+                });
+        }, Math.random() * spreadMillis);
     }
 
     initPlayerMarkerManager() {

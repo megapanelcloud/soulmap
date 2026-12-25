@@ -74,6 +74,15 @@ players online, live. To limit that, set `ip = "127.0.0.1"` and put a
 downloaded before, nothing is drawn and the map is not served. Once the client is in
 `data/`, SoulMap draws and serves the map also with `accept-download = false`.
 
+#### Live updates
+
+Open maps get players, markers and changed tiles over a live connection.
+
+- Markers of one map above about 1 MiB do not fit into it. Open pages then load them over HTTP,
+  spread over a few seconds so that not all viewers ask at once, and the console says so once.
+- A viewer whose connection falls more than 4 MiB behind misses updates. They see the current
+  state with the next change or after loading the page again.
+
 #### Request limits
 
 Every file the web app loads is one request, so is every tile. Each limit is a bucket of five

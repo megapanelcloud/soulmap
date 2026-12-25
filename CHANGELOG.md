@@ -16,7 +16,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com), versions foll
   everybody else out.
 - The server's owner can move or close the map's address in Soul2Web's config.
 - Without Soul2Web the maps are drawn but not served. The console, `/soulmap status`,
-  `/soulmap link` and `/soulmap maps` say what to install.
+  `/soulmap link` and `/soulmap maps` say what to install; players without
+  `soulmap.admin.status` are sent to an admin.
+- Links inside a map's `tiles` folder that lead out of it are no longer followed. A `tiles` folder
+  that is itself a link still works.
+- Markers of a map above about 1 MiB are not sent over the live connection. Open pages load them
+  over HTTP a few seconds after a change.
 
 ## 0.3.0
 

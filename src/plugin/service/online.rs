@@ -78,6 +78,11 @@ impl Core {
             }
             // The maps are still drawn; the port can be changed with a reload.
             Some(a) if changed => soulshale_plugin::error!("the web server: {}", a.problem),
+            // It was there: a server without it is reported after the start.
+            None if changed && !web::has_soul2web() => soulshale_plugin::warn!(
+                "Soul2Web no longer answers: the web map is offline until it is back, the maps \
+                 are still drawn"
+            ),
             _ => {}
         }
     }

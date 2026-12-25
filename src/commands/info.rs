@@ -8,7 +8,7 @@ use crate::plugin::web;
 impl SoulMap {
     pub(super) fn link(&self, inv: &Invocation<'_>) -> Answer {
         let running = self.running(inv)?;
-        if let Some(unserved) = unserved(&running.config.web_server) {
+        if let Some(unserved) = unserved(&running.config.web_server, may_see_why(inv.sender())) {
             return Ok(unserved);
         }
         let url = self.core.url(&running.config.web_server);
@@ -32,7 +32,7 @@ impl SoulMap {
         };
         let url = self.core.url(&running.config.web_server);
         let maps = running.manager.maps();
-        let unserved = unserved(&running.config.web_server);
+        let unserved = unserved(&running.config.web_server, may_see_why(to));
         message("soulmap.maps.title").arg(maps.len()).send(to)?;
         for map in &maps {
             let entry = message("soulmap.maps.entry")
@@ -104,7 +104,7 @@ impl SoulMap {
         if !c.enabled {
             return message("soulmap.status.web-off");
         }
-        if let Some(unserved) = unserved(c) {
+        if let Some(unserved) = unserved(c, true) {
             return unserved;
         }
         match soul2web_api::own_address() {
@@ -160,10 +160,14 @@ impl SoulMap {
     }
 }
 
-/// Without Soul2Web a link would lead nowhere: what to install instead.
-fn unserved(c: &WebServer) -> Option<Message> {
+/// Without Soul2Web a link would lead nowhere: what to install instead, for those who may read
+/// why something is off.
+fn unserved(c: &WebServer, details: bool) -> Option<Message> {
     if !c.enabled || web::has_soul2web() {
         return None;
+    }
+    if !details {
+        return Some(problem("soulmap.off.ask"));
     }
     let (major, minor) = address::NEEDED;
     Some(problem("soulmap.status.web-needs").arg(format!("{major}.{minor}.0")))

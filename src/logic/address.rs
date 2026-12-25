@@ -14,8 +14,9 @@ pub fn is_new_enough(version: &str) -> bool {
     }
 }
 
-/// Whether Soul2Web opens an address with this public URL. It takes a host, a port and a plain
-/// path only; SoulMap also took others.
+/// Whether this public URL can be handed to Soul2Web: a host and maybe a port. Soul2Web would cut
+/// a path off the start of every request, which the reverse proxy has done already, and with
+/// `/maps` that hits the map's own `/maps/...`.
 pub fn is_plain(url: &str) -> bool {
     let rest = url
         .strip_prefix("http://")
@@ -23,10 +24,9 @@ pub fn is_plain(url: &str) -> bool {
     let Some(rest) = rest else {
         return false;
     };
-    let (host, path) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
+    let host = rest.strip_suffix('/').unwrap_or(rest);
     let host_ok = |c: char| c.is_ascii_alphanumeric() || "-._:[]".contains(c);
-    let path_ok = |c: char| c.is_ascii_alphanumeric() || "-._~/".contains(c);
-    !host.is_empty() && host.chars().all(host_ok) && path.chars().all(path_ok)
+    !host.is_empty() && host.chars().all(host_ok)
 }
 
 /// What the config says about the address.
@@ -75,8 +75,8 @@ mod tests {
     fn only_plain_urls_are_handed_over() {
         for url in [
             "http://localhost:8100",
-            "https://example.org/map",
-            "http://[::1]:80/a~b",
+            "https://example.org/",
+            "http://[::1]:80",
         ] {
             assert!(is_plain(url), "{url}");
         }
@@ -87,6 +87,9 @@ mod tests {
             "https://u@example.org",
             "https://example.org/a?b",
             "https://example.org/my%20map",
+            "https://example.org/map",
+            "https://example.org/maps",
+            "https://example.org/maps/overworld",
         ] {
             assert!(!is_plain(url), "{url}");
         }

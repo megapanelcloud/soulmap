@@ -273,12 +273,14 @@ impl Host {
         Arc::clone(&self.site.read().unwrap_or_else(PoisonError::into_inner))
     }
 
-    /// Serves another site and ends the streams of the old one.
+    /// Serves another site and ends the streams of the old one. Its channels have the same names,
+    /// so what the new site had kept goes with them and is handed over again.
     pub fn replace(&self, site: Site) {
         let mut place = self.site.write().unwrap_or_else(PoisonError::into_inner);
         let old = std::mem::replace(&mut *place, Arc::new(site));
         drop(place);
         old.dismiss();
+        self.forgotten();
     }
 
     /// Has the next [`Host::remind`] hand over the players and markers again.
@@ -498,6 +500,9 @@ mod tests {
         let (first, heard) = site(&dir);
         host.replace(first);
         let latest = ["keep map:a player {\"players\":[]}", "keep map:a marker {}"];
+        // The old site's channels had the same names: what they kept went with them.
+        host.remind();
+        assert_eq!(heard.take(), latest);
         host.remind();
         assert!(heard.take().is_empty());
         host.forgotten();
