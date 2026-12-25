@@ -501,7 +501,7 @@ checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 [[package]]
 name = "soul2web-api"
 version = "0.2.0"
-source = "git+https://github.com/megapanelcloud/soul2web?rev=6ebbeb9#6ebbeb915738845072bd5f76dd42d2c9c1ba47d5"
+source = "git+https://github.com/megapanelcloud/soul2web?rev=9570afb#9570afb71a584cc1f7e7d0aba4aa9c8fd9b74226"
 dependencies = [
  "soulshale-plugin",
 ]

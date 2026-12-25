@@ -5,7 +5,7 @@ use soul2web_api::OwnAddress;
 use super::*;
 use crate::config::WebServer;
 use crate::logic::address;
-use crate::plugin::web::{self as soul2web, DOWNLOAD};
+use crate::plugin::web;
 
 /// How long Soul2Web takes at most to open an address it was asked for.
 const SETTLE: Duration = Duration::from_millis(1500);
@@ -51,7 +51,7 @@ impl Core {
 
     /// The address players are given.
     pub fn url(&self, c: &WebServer) -> String {
-        let configured = soul2web::configured(c);
+        let configured = web::configured(c);
         match &lock(&self.seen).address {
             Some(open) => address::link_base(&configured, &open.listen, &open.url),
             None => configured.url,
@@ -85,16 +85,9 @@ impl Core {
     /// After a start or reload: waits for Soul2Web and says what keeps the map offline.
     pub(super) fn check_web(&self) -> Option<Message> {
         self.served().filter(|c| c.enabled)?;
-        if let Err(version) = soul2web::soul2web() {
+        // `soul2web-api` has logged it after the start; who reloads is told here.
+        if !web::has_soul2web() {
             let (major, minor) = address::NEEDED;
-            let found = version.map_or_else(
-                || "it is not installed".to_owned(),
-                |version| format!("{version} is installed"),
-            );
-            soulshale_plugin::warn!(
-                "the web map needs Soul2Web {major}.{minor}.0 or newer ({found}): put it into \
-                 plugins/ from {DOWNLOAD} and restart the server; the maps are still drawn"
-            );
             return Some(problem("soulmap.status.web-needs").arg(format!("{major}.{minor}.0")));
         }
         let end = Instant::now() + SETTLE;

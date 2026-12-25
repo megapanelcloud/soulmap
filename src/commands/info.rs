@@ -162,7 +162,7 @@ impl SoulMap {
 
 /// Without Soul2Web a link would lead nowhere: what to install instead.
 fn unserved(c: &WebServer) -> Option<Message> {
-    if !c.enabled || web::soul2web().is_ok() {
+    if !c.enabled || web::has_soul2web() {
         return None;
     }
     let (major, minor) = address::NEEDED;

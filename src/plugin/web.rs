@@ -14,8 +14,6 @@ use crate::web::{self, Audience, Body, accepts_gzip};
 
 /// Viewers with live events, over all maps.
 const MAX_VIEWERS: u32 = 4096;
-/// Where Soul2Web is offered.
-pub const DOWNLOAD: &str = "https://github.com/megapanelcloud/soul2web/releases";
 
 /// The viewers of the maps, on Soul2Web's live connections. Without Soul2Web there are none,
 /// and sending to them fails without a word.
@@ -39,14 +37,9 @@ impl Audience for Viewers {
     }
 }
 
-/// Whether the installed Soul2Web can serve the map; else its version, if there is one.
-pub fn soul2web() -> std::result::Result<(), Option<String>> {
-    match soul2web_api::version() {
-        Some(version) if address::is_new_enough(&version) => Ok(()),
-        Some(version) => Err(Some(version)),
-        // Soul2Web 0.1 answers but does not tell its version.
-        None => Err(soul2web_api::server_url().map(|_| "0.1".to_owned())),
-    }
+/// Whether the installed Soul2Web can serve the map. Soul2Web 0.1 does not tell its version.
+pub fn has_soul2web() -> bool {
+    soul2web_api::version().is_some_and(|version| address::is_new_enough(&version))
 }
 
 /// The config's words about the address.
