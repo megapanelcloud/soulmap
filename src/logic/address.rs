@@ -42,14 +42,13 @@ pub struct Configured {
 /// The address players are given: the config's, unless the server's owner moved the address in
 /// Soul2Web's config. `listen` and `url`: what Soul2Web says.
 pub fn link_base(configured: &Configured, listen: &str, url: &str) -> String {
-    let port = configured.listen.port();
+    let port = listen.rsplit(':').next().unwrap_or_default();
     // What Soul2Web makes up without a public URL.
-    let made_up =
-        url == format!("http://localhost:{port}") || url == format!("http://{}", configured.listen);
-    let unchanged = (made_up && listen == configured.listen.to_string())
-        || url.eq_ignore_ascii_case(&configured.url)
-        // Never given to Soul2Web.
-        || (!configured.public_url.is_empty() && !is_plain(&configured.public_url));
+    let made_up = url == format!("http://localhost:{port}") || url == format!("http://{listen}");
+    // Never given to Soul2Web: what it makes up says nothing about such a public URL.
+    let withheld = !configured.public_url.is_empty() && !is_plain(&configured.public_url);
+    let unchanged = (made_up && (withheld || listen == configured.listen.to_string()))
+        || url.eq_ignore_ascii_case(&configured.url);
     if unchanged || url.is_empty() {
         configured.url.clone()
     } else {
@@ -133,5 +132,12 @@ mod tests {
         let named = link_base(&usual, "0.0.0.0:8100", "https://map.example.org");
         assert_eq!(named, "https://map.example.org");
         assert_eq!(link_base(&usual, "", ""), "http://localhost:8100");
+        // A public URL with a path never reaches Soul2Web: the owner's word there still counts.
+        let path = "https://example.org/maps";
+        let path = configured("0.0.0.0", path, path);
+        let owner = link_base(&path, "0.0.0.0:8100", "https://map.example.org");
+        assert_eq!(owner, "https://map.example.org");
+        let moved = link_base(&path, "0.0.0.0:9000", "http://localhost:9000");
+        assert_eq!(moved, "https://example.org/maps");
     }
 }

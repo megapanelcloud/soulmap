@@ -64,8 +64,8 @@ BlueMap project. [What comes from where](NOTICE.md).
    `web-server.public-url` to the address players use, so `/soulmap link` works for them.
 
 **It needs Soulshale `0.1.0-beta.39`** for Minecraft 26.4.1 or newer with native plugins turned on (the
-default) and **Soul2Web 0.2.0** or newer. Without Soul2Web the maps are drawn, but nobody can open
-them; the console says what is missing. The package has the library of the systems it was built for, see
+default). **The web map needs Soul2Web 0.2.0** or newer. Without Soul2Web SoulMap runs on and draws
+the maps, but nobody can open them; the console says what is missing. The package has the library of the systems it was built for, see
 [Development](docs/development.md#building); tested is Linux on x86_64 (glibc 2.28 or newer).
 
 > [!WARNING]
@@ -81,6 +81,7 @@ them; the console says what is missing. The package has the library of the syste
    [Soul2Web's releases](https://github.com/megapanelcloud/soul2web/releases) into `plugins/`.
 2. Replace the old `soulmap-<version>.soul` with the new one.
 3. Restart the server.
+4. Reload map pages that are still open in a browser once: they run the old web app.
 
 Nothing else has to change: `config.toml`, the maps, the drawn tiles, the port and the links stay.
 Soul2Web also has a web interface of its own for the server's owner, by default only reachable from

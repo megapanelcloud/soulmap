@@ -1,7 +1,7 @@
 {
   "soulmap.starting": "SoulMap startet: %s",
   "soulmap.off": "SoulMap ist aus: %s",
-  "soulmap.off.ask": "SoulMap ist aus. Ein Admin sieht mit /soulmap status, warum.",
+  "soulmap.off.ask": "Die Karte im Browser ist aus. Ein Admin sieht mit /soulmap status, warum.",
   "soulmap.consent": "SoulMap braucht den Minecraft-Client für seine Texturen. Setze accept-download = true in plugins/soulmap/config.toml und führe dann /soulmap reload aus. Damit ist die Karte auch online, ohne Login: lies den Hinweis dort.",
   "soulmap.help.title": "Version %s. Klicke einen Befehl an, um ihn zu schreiben.",
   "soulmap.command.hover": "Klicken, um %s zu schreiben",

@@ -82,6 +82,8 @@ impl Core {
             text => at(&path, text).map_err(failed)?,
         };
         let config = Config::parse(&text).map_err(|e| failed(format!("config.toml: {e}")))?;
+        // Who switched the web map off hears nothing about a missing Soul2Web.
+        soul2web_api::set_wanted(config.web_server.enabled);
         let worlds = loaded().map_err(|e| failed(format!("cannot list the worlds: {e}")))?;
         let keys: Vec<(String, Environment)> = worlds
             .iter()

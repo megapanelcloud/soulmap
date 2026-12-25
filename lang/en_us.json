@@ -1,7 +1,7 @@
 {
   "soulmap.starting": "SoulMap is starting: %s",
   "soulmap.off": "SoulMap is off: %s",
-  "soulmap.off.ask": "SoulMap is off. An admin can see why with /soulmap status.",
+  "soulmap.off.ask": "The web map is off. An admin can see why with /soulmap status.",
   "soulmap.consent": "SoulMap needs the Minecraft client for its textures. Set accept-download = true in plugins/soulmap/config.toml, then run /soulmap reload. This also puts the map online, without a login: read the note there.",
   "soulmap.help.title": "Version %s. Click a command to type it.",
   "soulmap.command.hover": "Click to type %s",
