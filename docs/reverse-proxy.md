@@ -67,7 +67,34 @@ location /map/ {
 }
 ```
 
-Set `public-url = "https://example.org/map"`.
+Set `public-url = "https://example.org/map"` in SoulMap's `config.toml`. SoulMap does not tell
+Soul2Web about the path, so the proxy has to remove it, as above.
+
+## A path set in Soul2Web's config
+
+This is different if the address with the path is in **Soul2Web's** `config.toml`:
+
+```toml
+[address.soulmap]
+public-url = "https://example.org/karte"
+```
+
+Then Soul2Web takes the path off itself, so the proxy passes it on **unchanged** (in nginx: nothing
+after the port in `proxy_pass`):
+
+```nginx
+location = /karte { return 301 /karte/; }
+location /karte/ {
+    proxy_pass http://127.0.0.1:8100;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_buffering off;
+    proxy_read_timeout 1h;
+}
+```
+
+Do not choose `/maps` here: the map's own data is below `/maps/`. With it, a proxy that shortens the
+path and requests straight to the port get `404` for the maps and the live data.
 
 ## A password
 

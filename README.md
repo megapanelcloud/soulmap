@@ -39,7 +39,7 @@ BlueMap project. [What comes from where](NOTICE.md).
 
 1. Download `soulmap-<version>.soul` from the
    [releases page](https://github.com/megapanelcloud/soulmap/releases) and `soul2web-<version>.soul`
-   (0.2.0 or newer) from [Soul2Web's](https://github.com/megapanelcloud/soul2web/releases), put both
+   (0.2.0 or newer) from [Soul2Web's release](https://github.com/megapanelcloud/soul2web/releases/tag/v0.2.0), put both
    into the server's `plugins/` folder and restart the server.
 2. SoulMap draws with the models and textures of the Minecraft client, which only Mojang may
    distribute. Open `plugins/soulmap/config.toml`, read the note, and if you agree with the
@@ -78,10 +78,11 @@ the maps, but nobody can open them; the console says what is missing. The packag
 ## Updating from 0.3.0
 
 1. Put `soul2web-<version>.soul` (0.2.0 or newer) from
-   [Soul2Web's releases](https://github.com/megapanelcloud/soul2web/releases) into `plugins/`.
+   [Soul2Web's release](https://github.com/megapanelcloud/soul2web/releases/tag/v0.2.0) into `plugins/`.
 2. Replace the old `soulmap-<version>.soul` with the new one.
 3. Restart the server.
-4. Reload map pages that are still open in a browser once: they run the old web app.
+4. With very many markers (above about 1 MiB for one map), reload map pages that are still open
+   in a browser once: they run the old web app.
 
 Nothing else has to change: `config.toml`, the maps, the drawn tiles, the port and the links stay.
 Soul2Web also has a web interface of its own for the server's owner, by default only reachable from

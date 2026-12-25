@@ -5,10 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com), versions foll
 
 ## 0.4.0
 
-**The web map needs [Soul2Web](https://github.com/megapanelcloud/soul2web) `0.2.0` or newer.** Put
-it into `plugins/` with this version; see [updating](README.md#updating-from-030). Without it SoulMap
-runs on and draws the maps, only the map in the browser is off. Reload map pages that are open
-once after updating from 0.3.0.
+**The web map needs [Soul2Web `0.2.0`](https://github.com/megapanelcloud/soul2web/releases/tag/v0.2.0) or newer.**
+Put it into `plugins/` with this version; see [updating](README.md#updating-from-030). Without it
+SoulMap runs on and draws the maps, only the map in the browser is off. Soulshale
+`0.1.0-beta.39` or newer is needed, as before. With very many markers (above about 1 MiB for one
+map), reload map pages that are open once after updating from 0.3.0.
 
 ### Changed
 
