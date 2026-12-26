@@ -94,10 +94,13 @@ impl Keeper {
         held.saved.as_ref().is_none_or(|s| s.hidden.contains(uuid))
     }
 
-    /// Changes the state. `false`, and nothing happens, while the file is not read.
+    /// Changes the state. `false`, and nothing happens, while the file is not read and after
+    /// [`Keeper::close`]: a later change might never be written, or replace the file of the
+    /// plugin loaded after a reload.
     pub fn change(&self, change: impl FnOnce(&mut Saved)) -> bool {
         let mut held = self.held();
-        let Some(saved) = held.saved.as_mut() else {
+        let closed = held.closed;
+        let Some(saved) = held.saved.as_mut().filter(|_| !closed) else {
             return false;
         };
         let before = saved.clone();
@@ -200,6 +203,8 @@ mod tests {
         assert!(keeper.hides("old") && !keeper.hides("anybody"));
         assert!(keeper.change(hide));
         keeper.close();
+        // What comes after the plugin was told to stop is refused.
+        assert!(!keeper.change(|saved| saved.paused = true));
         keeper.keep(|error| panic!("{error}"));
         let hidden = Saved::load(&path).unwrap().hidden;
         assert_eq!(hidden.into_iter().collect::<Vec<_>>(), ["new", "old"]);

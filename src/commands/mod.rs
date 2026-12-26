@@ -10,7 +10,6 @@ use soulshale_plugin::{Concurrent, Invocation, Sender};
 
 use crate::engine::manager::Activity;
 use crate::engine::map::Map;
-use crate::logic::players::uuid_text;
 use crate::logic::{grid, permissions as node};
 use crate::placeholders::{duration, link, percent};
 use crate::plugin::SoulMap;

@@ -50,14 +50,9 @@ impl SoulMap {
 
     pub(super) fn freeze(&self, inv: &Invocation<'_>, frozen: bool) -> Answer {
         let (running, map) = self.map(inv)?;
-        running.manager.freeze(&map.id, frozen);
-        self.core.saved.change(|saved| {
-            if frozen {
-                saved.frozen.insert(map.id.clone());
-            } else {
-                saved.frozen.remove(&map.id);
-            }
-        });
+        if self.core.freeze(&running, &map.id, frozen).is_none() {
+            return Err(self.trouble(inv.sender()));
+        }
         Ok(message(if frozen {
             "soulmap.frozen"
         } else {

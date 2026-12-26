@@ -3,6 +3,19 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), versions follow
 [SemVer](https://semver.org).
 
+## 0.5.0
+
+### Added
+
+- AI agents can help with the map through [SoulMCP](https://github.com/hthoene/SoulMCP): state and
+  progress, markers, rendering, freezing maps and hiding players. Without SoulMCP nothing changes.
+  See [AI agents](docs/agents.md).
+
+### Fixed
+
+- A change of the saved state that arrives while the plugin is being stopped or reloaded is refused
+  instead of being lost.
+
 ## 0.4.0
 
 **The web map needs [Soul2Web `0.2.0`](https://github.com/megapanelcloud/soul2web/releases/tag/v0.2.0) or newer.**

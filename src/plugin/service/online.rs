@@ -49,6 +49,24 @@ impl Core {
         self.ask_again();
     }
 
+    /// How the web map is, as last seen: a word, the address for players and what keeps it
+    /// from being there.
+    pub fn web_state(&self, c: &WebServer) -> (&'static str, Option<String>, Option<String>) {
+        if !c.enabled {
+            return ("off", None, None);
+        }
+        if !web::has_soul2web() {
+            return ("needs-soul2web", None, None);
+        }
+        let seen = lock(&self.seen).address.clone();
+        let url = Some(self.url(c));
+        match seen {
+            Some(a) if a.open => ("open", url, None),
+            Some(a) => ("failed", url, Some(a.problem)),
+            None => ("starting", url, None),
+        }
+    }
+
     /// The address players are given.
     pub fn url(&self, c: &WebServer) -> String {
         let configured = web::configured(c);
@@ -106,7 +124,7 @@ impl Core {
     }
 
     /// Those who have a map open.
-    pub(super) fn viewers(&self) -> u32 {
+    pub(crate) fn viewers(&self) -> u32 {
         lock(&self.seen).viewers
     }
 

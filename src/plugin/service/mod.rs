@@ -2,6 +2,7 @@
 //! textures, maps, render threads, web server and live data. One thread does it, so nothing
 //! of it blocks the server.
 
+mod control;
 mod inputs;
 mod online;
 mod start;

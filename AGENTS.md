@@ -62,9 +62,10 @@ and [docs/development.md](docs/development.md).
 | `src/config.rs`, `src/map_config.rs` | Typed settings with defaults and `config-version` |
 | `src/logic/` | Rules and drawing without the server, fully testable; it uses no other module |
 | `src/engine/` | What is drawn when, on own threads, and the maps' tiles |
-| `src/plugin/`, `src/commands/`, `src/events/` | The connection to the game: the only users of the SDK's server calls |
+| `src/plugin/`, `src/commands/`, `src/events/`, `src/tools.rs`, `src/tools/` | The connection to the game: the only users of the SDK's server calls |
 | `src/storage/` | Saving and loading files |
 | `src/web/` | What the map's address answers |
+| `src/tools.rs`, `src/tools/` | The functions for AI agents (`soulmap:tools`), listed in `src/logic/tools.rs` and `docs/agents.md`; they change things the way the commands do |
 | `src/placeholders.rs` | The values of `%soulmap_…%` |
 
 A new feature gets its own file. `unsafe` only in `src/plugin/world.rs`, where the SDK's strings

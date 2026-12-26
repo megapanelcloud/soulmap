@@ -10,15 +10,7 @@ impl SoulMap {
         player: Uuid,
         hidden: bool,
     ) -> std::result::Result<bool, Message> {
-        let uuid = uuid_text(player.to_u128());
-        let changed = self.core.saved.change(|saved| {
-            if hidden {
-                saved.hidden.insert(uuid);
-            } else {
-                saved.hidden.remove(&uuid);
-            }
-        });
-        if !changed {
+        if self.core.hide(player, hidden).is_none() {
             return Err(self.trouble(to));
         }
         Ok(Player::new(player)

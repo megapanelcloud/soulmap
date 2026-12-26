@@ -101,6 +101,13 @@ the server itself; see its documentation.
 | Use a resource pack | put it into `plugins/soulmap/packs/`, then `/soulmap reload` |
 | Offer HTTPS or a password | [a reverse proxy](docs/reverse-proxy.md) |
 
+## AI agents
+
+With [SoulMCP](https://github.com/hthoene/SoulMCP) installed, an AI agent can help with the map:
+see how far it is drawn and which markers it has, have a changed place drawn again, freeze a map or
+take a player off it. Drawing everything again and showing a hidden player ask a person first, and
+no function tells where players are. Without SoulMCP nothing changes. [All functions](docs/agents.md).
+
 ## Placeholders
 
 For scoreboards, tab lists and other plugins, in Soulshale's placeholder service;
@@ -123,6 +130,7 @@ to try them out.
 - [Commands](docs/commands.md) · [Permissions](docs/permissions.md) · [Placeholders](docs/placeholders.md)
 - [Configuration](docs/configuration.md): every setting, resource packs, files, disk space
 - [Markers](docs/markers.md): points, lines and areas on the map
+- [AI agents](docs/agents.md): the functions for SoulMCP
 - [Reverse proxy](docs/reverse-proxy.md): HTTPS, a password, a path of your website
 - [Development](docs/development.md): building, tests, how it works
 - [Changes](CHANGELOG.md)

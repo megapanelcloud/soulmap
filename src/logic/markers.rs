@@ -32,6 +32,38 @@ fn yes() -> bool {
     true
 }
 
+/// A marker as a list names it.
+#[derive(Debug, PartialEq)]
+pub struct Listed<'a> {
+    /// The id of its set.
+    pub set: &'a str,
+    /// Its id.
+    pub id: &'a str,
+    /// `poi`, `html`, `line`, `shape` or `extrude`.
+    pub kind: &'static str,
+    /// Its label as written.
+    pub label: &'a str,
+    /// Where it is.
+    pub position: [f64; 3],
+}
+
+/// The markers the map shows.
+pub fn list(sets: &BTreeMap<String, MarkerSet>) -> impl Iterator<Item = Listed<'_>> {
+    sets.iter().flat_map(|(set, markers)| {
+        let shown = markers
+            .markers
+            .iter()
+            .filter(|(_, m)| m.problem().is_none());
+        shown.map(|(id, marker)| Listed {
+            set,
+            id,
+            kind: marker.kind.word(),
+            label: &marker.label,
+            position: marker.place(),
+        })
+    })
+}
+
 /// A marker.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
@@ -90,6 +122,19 @@ enum Kind {
     Line,
     Shape,
     Extrude,
+}
+
+impl Kind {
+    /// Its name in files and for the web app.
+    fn word(self) -> &'static str {
+        match self {
+            Kind::Poi => "poi",
+            Kind::Html => "html",
+            Kind::Line => "line",
+            Kind::Shape => "shape",
+            Kind::Extrude => "extrude",
+        }
+    }
 }
 
 /// Makes a text safe inside HTML.
@@ -180,6 +225,11 @@ impl Marker {
         }
     }
 
+    /// Where it is on the map.
+    fn place(&self) -> [f64; 3] {
+        self.position.unwrap_or_else(|| self.middle())
+    }
+
     /// The middle of its points.
     fn middle(&self) -> [f64; 3] {
         let y = self.shape_y.or(self.shape_max_y).unwrap_or(0.0);
@@ -200,18 +250,8 @@ impl Marker {
                 out.insert(name.to_owned(), value);
             }
         };
-        let kind = match self.kind {
-            Kind::Poi => "poi",
-            Kind::Html => "html",
-            Kind::Line => "line",
-            Kind::Shape => "shape",
-            Kind::Extrude => "extrude",
-        };
-        put("type", json!(kind));
-        put(
-            "position",
-            xyz(self.position.unwrap_or_else(|| self.middle())),
-        );
+        put("type", json!(self.kind.word()));
+        put("position", xyz(self.place()));
         // The web app shows the detail as HTML and takes the label when there is none.
         // An empty detail must not be sent: the web app would show the label as HTML.
         let detail = self.detail.as_deref().map(|d| resolve_html(d, resolve));
@@ -341,6 +381,32 @@ mod tests {
         for name in names {
             assert!(docs.contains(&format!("`{name}`")), "{name} is missing");
         }
+    }
+
+    #[test]
+    fn the_list_names_what_the_map_shows() {
+        let sets = sets(
+            r#"
+            [a]
+            label = "A"
+            [a.markers.line]
+            type = "line"
+            label = "L"
+            line = [[0, 1, 0], [2, 3, 4]]
+            [a.markers.broken]
+            type = "poi"
+            label = "no position"
+            "#,
+        );
+        let listed: Vec<Listed<'_>> = list(&sets).collect();
+        let line = Listed {
+            set: "a",
+            id: "line",
+            kind: "line",
+            label: "L",
+            position: [1.0, 2.0, 2.0],
+        };
+        assert_eq!(listed, [line]);
     }
 
     #[test]

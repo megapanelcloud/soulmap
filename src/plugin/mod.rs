@@ -9,20 +9,23 @@ mod surroundings;
 pub(crate) mod web;
 mod world;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use soulshale_plugin::prelude::*;
 use soulshale_plugin::services::{self, ServicePriority};
 use soulshale_plugin::{Concurrent, ConcurrentPlugin};
 
 use crate::logic::permissions;
-use crate::{commands, events};
+use crate::logic::tools::Cooldowns;
+use crate::{commands, events, tools};
 use service::Core;
 
 /// The plugin.
 #[derive(Debug)]
 pub struct SoulMap {
     pub(crate) core: Arc<Core>,
+    /// When agents last asked maps to update.
+    pub(crate) asked: Mutex<Cooldowns>,
 }
 
 impl ConcurrentPlugin for SoulMap {
@@ -38,6 +41,7 @@ impl ConcurrentPlugin for SoulMap {
         commands::register(load)?;
         events::register(load)?;
         web::register(load)?;
+        tools::register(load)?;
 
         let core = Arc::new(Core::new(soulshale_plugin::data_dir()?));
         let asked = Arc::downgrade(&core);
@@ -50,7 +54,10 @@ impl ConcurrentPlugin for SoulMap {
                 core.view().resolve(params, player.as_ref())
             },
         )?;
-        Ok(SoulMap { core })
+        Ok(SoulMap {
+            core,
+            asked: Mutex::default(),
+        })
     }
 
     fn enable(&self, _ctx: &Ctx<'_>) -> Result<()> {

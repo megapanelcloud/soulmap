@@ -18,6 +18,7 @@ pub mod map_config;
 pub mod placeholders;
 pub mod plugin;
 pub mod storage;
+pub mod tools;
 pub mod web;
 
 soulshale_plugin::export_plugin!(concurrent plugin::SoulMap);

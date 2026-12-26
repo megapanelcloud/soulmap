@@ -25,6 +25,8 @@ of its file in `maps/`; the tab key completes it.
 The console may use all of them except those that need a position (`here`, `debug`) or a player
 (`hide`, `show` without a name).
 
+AI agents reach a part of this through SoulMCP, see [AI agents](agents.md).
+
 ## You normally need none of them
 
 Maps are drawn on their own: everything once after the installation, then what changes. Placed and
